@@ -195,3 +195,31 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
   .awards-grid, .stats-grid { grid-template-columns: 1fr; }
   .slot-card { flex-direction: column; text-align: center; }
 }
+
+/* 수정 모드 배지 */
+.edit-badge { background: #dcfce7; color: #166534; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 99px; border: 1px solid #86efac; }
+
+/* 클릭 가능한 프로필 요소 */
+.clickable-profile { cursor: pointer; }
+.host-wall-card, .couple-person, .podium-item { cursor: pointer; }
+
+/* 프로필 전체 상세 보기 모달 */
+.detail-modal { max-width: 480px; width: 92%; text-align: left; position: relative; padding: 28px 24px 24px; }
+.modal-close-x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: none; background: #f1f5f9; color: #475569; font-size: 16px; font-weight: 800; cursor: pointer; }
+.modal-close-x:hover { background: #e2e8f0; color: #0f172a; }
+.detail-top { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
+.detail-top img { width: 120px; height: 120px; border-radius: 20px; object-fit: cover; border: 3px solid #e0e7ff; box-shadow: 0 6px 16px rgba(0,0,0,0.1); flex-shrink: 0; }
+.detail-nick { font-size: 22px; font-weight: 900; color: #0f172a; }
+.detail-sub { font-size: 14px; font-weight: 700; color: #4f46e5; margin-top: 2px; }
+.detail-quote { background: #f8fafc; border-left: 4px solid #2563eb; padding: 12px 14px; border-radius: 10px; font-size: 15px; font-weight: 600; color: #1e293b; margin-bottom: 16px; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.detail-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; }
+.detail-item span { display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 3px; }
+.detail-item strong { font-size: 14px; color: #0f172a; }
+.detail-reacts { display: flex; justify-content: space-around; background: #eff6ff; border-radius: 12px; padding: 10px; font-size: 15px; font-weight: 800; color: #1e3a8a; }
+
+/* 포디움 3종 이모티콘 + 점수 표시 */
+.podium-1 .podium-bar { height: 138px; }
+.podium-2 .podium-bar { height: 112px; }
+.podium-3 .podium-bar { height: 96px; }
+.podium-emojis { font-size: 11px; background: rgba(0,0,0,0.18); border-radius: 8px; padding: 3px 6px; margin-top: 4px; white-space: nowrap; }
