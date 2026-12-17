@@ -1,15 +1,7 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  initializeFirestore, collection, doc, setDoc, addDoc, getDocs, updateDoc, deleteDoc,
-  onSnapshot, increment, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG, HOST_PIN, REGIONS, LEVELS, TOOLS, WEEKENDS, KEYWORDS } from "./config.js";
 
-// Firebase 초기화 (네트워크 환경에 맞춰 자동 통신 방식 선택)
-const app = initializeApp(FIREBASE_CONFIG);
-const db = initializeFirestore(app, {
-  experimentalAutoDetectLongPolling: true
-});
+const BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
+const API_KEY = FIREBASE_CONFIG.apiKey;
 
 // 프리셋 캐릭터 6종
 const makePresetSvg = (bg, emoji, label) => {
@@ -42,16 +34,58 @@ const toast = (msg) => {
   const el = $("toast");
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 3500);
+  setTimeout(() => el.classList.remove("show"), 3000);
 };
 
-const withTimeout = (promise, ms = 10000) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("서버 응답 시간 초과 (상단 진단 메시지를 확인해 주세요)")), ms)
-    )
-  ]);
+// Firestore REST 변환 헬퍼
+const toFsFields = (obj) => {
+  const fields = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === "number") fields[k] = { integerValue: String(Math.floor(v)) };
+    else fields[k] = { stringValue: String(v ?? "") };
+  }
+  return { fields };
+};
+
+const fromFsDoc = (doc) => {
+  const id = doc.name.split("/").pop();
+  const data = { id };
+  for (const [k, v] of Object.entries(doc.fields || {})) {
+    if ("integerValue" in v) data[k] = Number(v.integerValue);
+    else if ("doubleValue" in v) data[k] = Number(v.doubleValue);
+    else data[k] = v.stringValue ?? "";
+  }
+  return data;
+};
+
+async function fsList(col) {
+  const res = await fetch(`${BASE_URL}/${col}?pageSize=100&key=${API_KEY}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  return (json.documents || []).map(fromFsDoc);
+}
+
+async function fsSet(col, id, obj) {
+  const res = await fetch(`${BASE_URL}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(toFsFields(obj))
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `HTTP ${res.status}`);
+  }
+}
+
+async function fsDelete(col, id) {
+  const res = await fetch(`${BASE_URL}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`, {
+    method: "DELETE"
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
 
 // 모드 분기 (?mode=host)
 const isHost = new URLSearchParams(window.location.search).get("mode") === "host";
@@ -71,59 +105,24 @@ function setConnectionStatus(ok, text) {
   el.classList.add(ok ? "live" : "error");
 }
 
-function showDiagnosticError(msg) {
-  setConnectionStatus(false, "🔴 연결 문제 감지");
-  if ($("host-error-banner")) {
+function showError(msg) {
+  setConnectionStatus(false, "🔴 연결 오류");
+  if (isHost && $("host-error-banner")) {
     $("host-error-banner").style.display = "block";
     $("host-error-banner").textContent = msg;
   } else {
-    let banner = $("client-error-banner");
-    if (!banner) {
-      banner = document.createElement("div");
-      banner.id = "client-error-banner";
-      banner.className = "error-banner";
-      $("client-app").insertBefore(banner, document.querySelector(".tab-nav"));
-    }
-    banner.style.display = "block";
-    banner.textContent = msg;
+    toast(msg);
   }
 }
 
-// 🔍 2초 자동 연결 진단 (실제 Firebase 서버 응답 확인)
-async function runConnectionDiagnostic() {
-  if (!FIREBASE_CONFIG.projectId || FIREBASE_CONFIG.projectId.includes("여기에_")) {
-    return showDiagnosticError("⚠️ config.js에 Firebase 설정 키가 입력되지 않았습니다.");
-  }
+// 데이터 불러오기 (참가자 + 관리자 공용)
+async function syncData() {
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/profiles?key=${FIREBASE_CONFIG.apiKey}`;
-    const res = await fetch(url);
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      const detail = body?.error?.message || res.statusText;
-      showDiagnosticError(`⚠️ Firebase 서버 응답 오류 (${res.status}): ${detail}`);
-    }
-  } catch (err) {
-    showDiagnosticError(`⚠️ Firebase 서버에 도달할 수 없습니다 (네트워크/방화벽 차단): ${err.message}`);
-  }
-}
-runConnectionDiagnostic();
+    const [pList, mList] = await Promise.all([fsList("profiles"), fsList("messages")]);
+    pList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-// 실시간 Firestore 구독 (신규 등록 실시간 감지 포함)
-onSnapshot(
-  collection(db, "profiles"),
-  { includeMetadataChanges: true },
-  (snap) => {
-    const incoming = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    incoming.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
-
-    const fromCache = snap.metadata.fromCache;
-    setConnectionStatus(
-      !fromCache,
-      fromCache ? `🟡 서버 연결 대기 중...` : `🟢 서버 실시간 연결됨 (${incoming.length}명)`
-    );
-
-    if (!isFirstLoad && !fromCache) {
-      incoming.forEach((p) => {
+    if (!isFirstLoad) {
+      pList.forEach((p) => {
         if (!knownProfileIds.has(p.id)) {
           newlyAddedIds.add(p.id);
           if (isHost) {
@@ -137,34 +136,29 @@ onSnapshot(
       });
     }
 
-    if (!fromCache) {
-      knownProfileIds = new Set(incoming.map((p) => p.id));
-      isFirstLoad = false;
-      if ($("host-error-banner")) $("host-error-banner").style.display = "none";
-      if ($("client-error-banner")) $("client-error-banner").style.display = "none";
-    }
+    knownProfileIds = new Set(pList.map((p) => p.id));
+    isFirstLoad = false;
+    profiles = pList;
+    messages = mList;
 
-    profiles = incoming;
+    setConnectionStatus(true, `🟢 실시간 연결됨 (${profiles.length}명)`);
+    if ($("host-error-banner")) $("host-error-banner").style.display = "none";
     if ($("total-count")) $("total-count").textContent = profiles.length;
     if ($("host-count")) $("host-count").textContent = profiles.length;
 
     if (isHost) renderHostViews();
-    else { renderGallery(); renderMatches(); }
-  },
-  (err) => {
-    console.error("Firestore profiles 구독 오류:", err);
-    showDiagnosticError(`⚠️ Firebase 구독 실패: ${err.message}`);
+    else { renderGallery(); renderMatches(); renderInbox(); }
+  } catch (err) {
+    console.error("동기화 오류:", err);
+    showError(`⚠️ 서버 연결 오류: ${err.message}`);
   }
-);
+}
 
-onSnapshot(
-  collection(db, "messages"),
-  (snap) => {
-    messages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!isHost) renderInbox();
-  },
-  (err) => console.error("Firestore messages 구독 오류:", err)
-);
+// 최초 1회 즉시 동기화 + 관리자 화면은 4초마다 자동 업데이트
+syncData();
+if (isHost) {
+  setInterval(syncData, 4000);
+}
 
 /* ================= 참여자 모드 ================= */
 function initClientMode() {
@@ -173,6 +167,7 @@ function initClientMode() {
       document.querySelectorAll(".tab-btn, .tab-panel").forEach((el) => el.classList.remove("active"));
       btn.classList.add("active");
       $(`tab-${btn.dataset.tab}`).classList.add("active");
+      if (btn.dataset.tab === "match" || btn.dataset.tab === "gallery") syncData();
     };
   });
 
@@ -301,30 +296,29 @@ function initClientMode() {
 
     try {
       const id = myId || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const fallbackAvatar = PRESET_AVATARS[0].src;
-      await withTimeout(
-        setDoc(doc(db, "profiles", id), {
-          name: $("f-name").value.trim(),
-          nickname: $("f-nickname").value.trim(),
-          region: $("f-region").value,
-          level: $("f-level").value,
-          tool: $("f-tool").value,
-          weekend: selectedWeekend,
-          keyword: selectedKeyword,
-          intro: $("f-intro").value.trim(),
-          avatar: uploadedAvatarData || fallbackAvatar,
-          gold: 0, laugh: 0, heart: 0,
-          createdAt: serverTimestamp()
-        }, { merge: true }),
-        10000
-      );
+      const existing = profiles.find((p) => p.id === id);
+      await fsSet("profiles", id, {
+        name: $("f-name").value.trim(),
+        nickname: $("f-nickname").value.trim(),
+        region: $("f-region").value,
+        level: $("f-level").value,
+        tool: $("f-tool").value,
+        weekend: selectedWeekend,
+        keyword: selectedKeyword,
+        intro: $("f-intro").value.trim(),
+        avatar: uploadedAvatarData || existing?.avatar || PRESET_AVATARS[0].src,
+        gold: existing?.gold || 0,
+        laugh: existing?.laugh || 0,
+        heart: existing?.heart || 0,
+        createdAt: existing?.createdAt || Date.now()
+      });
 
       myId = id;
       localStorage.setItem("geg_my_id", id);
+      await syncData();
       submitBtn.textContent = "✅ 등록 완료! (다시 수정하기)";
       $("complete-modal").style.display = "flex";
     } catch (err) {
-      console.error("프로필 저장 오류:", err);
       alert(`등록에 실패했습니다.\n원인: ${err.message}`);
       submitBtn.textContent = "🚀 충남 GEG 도감에 등록하기";
     } finally {
@@ -379,10 +373,12 @@ function renderMatches() {
     btn.onclick = async () => {
       const text = prompt(`${btn.dataset.name} 선생님께 보낼 한 줄 인사:`, "반가워요! 쉬는 시간에 인사 나눠요 😊");
       if (!text) return;
-      await addDoc(collection(db, "messages"), {
-        fromName: `${me.nickname}(${me.name})`, toId: btn.dataset.to, text, createdAt: serverTimestamp()
+      const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await fsSet("messages", msgId, {
+        fromName: `${me.nickname}(${me.name})`, toId: btn.dataset.to, text, createdAt: Date.now()
       });
       toast("💌 디지털 하이파이브를 보냈습니다!");
+      syncData();
     };
   });
 }
@@ -417,7 +413,13 @@ function renderGallery() {
 
   document.querySelectorAll(".react-btn").forEach((btn) => {
     btn.onclick = async () => {
-      await updateDoc(doc(db, "profiles", btn.dataset.id), { [btn.dataset.type]: increment(1) });
+      const target = profiles.find((p) => p.id === btn.dataset.id);
+      if (!target) return;
+      const type = btn.dataset.type;
+      target[type] = (target[type] || 0) + 1;
+      renderGallery();
+      const { id, ...rest } = target;
+      await fsSet("profiles", id, rest);
     };
   });
 }
@@ -445,16 +447,8 @@ function initHostMode() {
   });
 
   $("btn-host-refresh").onclick = async () => {
-    try {
-      const snap = await withTimeout(getDocs(collection(db, "profiles")), 10000);
-      profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      $("host-count").textContent = profiles.length;
-      setConnectionStatus(true, `🟢 서버 실시간 연결됨 (${profiles.length}명)`);
-      renderHostViews();
-      toast(`🔄 최신 데이터 ${profiles.length}명을 불러왔습니다.`);
-    } catch (err) {
-      alert(`데이터 불러오기 실패:\n${err.message}`);
-    }
+    await syncData();
+    toast(`🔄 최신 데이터 ${profiles.length}명을 불러왔습니다.`);
   };
 
   $("btn-spin-roulette").onclick = () => {
@@ -493,17 +487,15 @@ function initHostMode() {
     $("btn-confirm-reset").disabled = true;
     $("btn-confirm-reset").textContent = "삭제 중...";
     try {
-      const [pSnap, mSnap] = await withTimeout(
-        Promise.all([getDocs(collection(db, "profiles")), getDocs(collection(db, "messages"))]),
-        10000
-      );
+      const [pList, mList] = await Promise.all([fsList("profiles"), fsList("messages")]);
       await Promise.all([
-        ...pSnap.docs.map((d) => deleteDoc(d.ref)),
-        ...mSnap.docs.map((d) => deleteDoc(d.ref))
+        ...pList.map((p) => fsDelete("profiles", p.id)),
+        ...mList.map((m) => fsDelete("messages", m.id))
       ]);
       pickedRouletteIds.clear();
       knownProfileIds.clear();
       $("reset-modal").style.display = "none";
+      await syncData();
       toast("✅ 모든 데이터가 깔끔하게 초기화되었습니다!");
     } catch (err) {
       $("reset-error").textContent = `초기화 실패: ${err.message}`;
