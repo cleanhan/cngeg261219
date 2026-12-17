@@ -1,15 +1,17 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, collection, doc, setDoc, addDoc, getDocs, updateDoc, deleteDoc,
+  initializeFirestore, collection, doc, setDoc, addDoc, getDocs, updateDoc, deleteDoc,
   onSnapshot, increment, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG, HOST_PIN, REGIONS, LEVELS, TOOLS, WEEKENDS, KEYWORDS } from "./config.js";
 
-// Firebase 초기화
+// Firebase 초기화 (학교/기관 와이파이 지연 및 멈춤 방지용 LongPolling 강제 적용)
 const app = initializeApp(FIREBASE_CONFIG);
-const db = getFirestore(app);
+const db = initializeFirestore(app, {
+  experimentalForceLongPolling: true
+});
 
-// 프리셋 캐릭터 6종 (오프라인/크롬북에서도 100% 즉시 표시되는 SVG)
+// 프리셋 캐릭터 6종
 const makePresetSvg = (bg, emoji, label) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="32" fill="${bg}"/><text x="100" y="118" font-size="84" text-anchor="middle">${emoji}</text></svg>`;
   return { label, src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) };
@@ -37,8 +39,17 @@ const toast = (msg) => {
   const el = $("toast");
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2500);
+  setTimeout(() => el.classList.remove("show"), 3000);
 };
+
+// 타임아웃 헬퍼 (서버 무응답 시 무한 로딩 방지)
+const withTimeout = (promise, ms = 10000) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("서버 응답 시간 초과 (API 키 도메인 제한 또는 Firestore 규칙을 확인해 주세요)")), ms)
+    )
+  ]);
 
 // 모드 분기 (?mode=host)
 const isHost = new URLSearchParams(window.location.search).get("mode") === "host";
@@ -58,13 +69,18 @@ function setConnectionStatus(ok, text) {
   el.classList.add(ok ? "live" : "error");
 }
 
-// 실시간 Firestore 구독 (에러 콜백 포함)
+// 실시간 Firestore 구독
 onSnapshot(
   collection(db, "profiles"),
+  { includeMetadataChanges: true },
   (snap) => {
     profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    setConnectionStatus(true, `🟢 실시간 연결됨 (${profiles.length}명)`);
-    if ($("host-error-banner")) $("host-error-banner").style.display = "none";
+    const fromCache = snap.metadata.fromCache;
+    setConnectionStatus(
+      !fromCache,
+      fromCache ? `🟡 서버 연결 대기 중...` : `🟢 서버 실시간 연결됨 (${profiles.length}명)`
+    );
+    if ($("host-error-banner") && !fromCache) $("host-error-banner").style.display = "none";
     if ($("total-count")) $("total-count").textContent = profiles.length;
     if ($("host-count")) $("host-count").textContent = profiles.length;
 
@@ -76,7 +92,7 @@ onSnapshot(
     setConnectionStatus(false, "🔴 연결 오류");
     if ($("host-error-banner")) {
       $("host-error-banner").style.display = "block";
-      $("host-error-banner").textContent = `⚠️ Firebase 데이터 불러오기 실패: ${err.message} (Firestore 규칙 또는 API 키 도메인 제한을 확인해 주세요)`;
+      $("host-error-banner").textContent = `⚠️ Firebase 연결 실패: ${err.message}`;
     }
   }
 );
@@ -216,7 +232,7 @@ function initClientMode() {
     document.querySelector('[data-tab="match"]').click();
   };
 
-  // 프로필 등록 (중복 클릭 방지 + 서버 저장 완료 후 모달 표시)
+  // 프로필 등록 (10초 타임아웃 적용)
   $("profile-form").onsubmit = async (e) => {
     e.preventDefault();
     if (!selectedWeekend || !selectedKeyword) {
@@ -224,24 +240,27 @@ function initClientMode() {
     }
     const submitBtn = $("btn-submit-profile");
     submitBtn.disabled = true;
-    submitBtn.textContent = "⏳ 등록 중입니다...";
+    submitBtn.textContent = "⏳ 서버에 등록 중입니다...";
 
     try {
       const id = myId || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const fallbackAvatar = PRESET_AVATARS[0].src;
-      await setDoc(doc(db, "profiles", id), {
-        name: $("f-name").value.trim(),
-        nickname: $("f-nickname").value.trim(),
-        region: $("f-region").value,
-        level: $("f-level").value,
-        tool: $("f-tool").value,
-        weekend: selectedWeekend,
-        keyword: selectedKeyword,
-        intro: $("f-intro").value.trim(),
-        avatar: uploadedAvatarData || fallbackAvatar,
-        gold: 0, laugh: 0, heart: 0,
-        createdAt: serverTimestamp()
-      }, { merge: true });
+      await withTimeout(
+        setDoc(doc(db, "profiles", id), {
+          name: $("f-name").value.trim(),
+          nickname: $("f-nickname").value.trim(),
+          region: $("f-region").value,
+          level: $("f-level").value,
+          tool: $("f-tool").value,
+          weekend: selectedWeekend,
+          keyword: selectedKeyword,
+          intro: $("f-intro").value.trim(),
+          avatar: uploadedAvatarData || fallbackAvatar,
+          gold: 0, laugh: 0, heart: 0,
+          createdAt: serverTimestamp()
+        }, { merge: true }),
+        10000
+      );
 
       myId = id;
       localStorage.setItem("geg_my_id", id);
@@ -249,7 +268,7 @@ function initClientMode() {
       $("complete-modal").style.display = "flex";
     } catch (err) {
       console.error("프로필 저장 오류:", err);
-      toast(`⚠️ 등록 실패: ${err.message}`);
+      alert(`등록에 실패했습니다.\n원인: ${err.message}`);
       submitBtn.textContent = "🚀 충남 GEG 도감에 등록하기";
     } finally {
       submitBtn.disabled = false;
@@ -368,17 +387,17 @@ function initHostMode() {
     };
   });
 
-  // 🔄 수동 새로고침 (서버에서 직접 다시 불러오기)
+  // 🔄 수동 새로고침
   $("btn-host-refresh").onclick = async () => {
     try {
-      const snap = await getDocs(collection(db, "profiles"));
+      const snap = await withTimeout(getDocs(collection(db, "profiles")), 10000);
       profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       $("host-count").textContent = profiles.length;
-      setConnectionStatus(true, `🟢 실시간 연결됨 (${profiles.length}명)`);
+      setConnectionStatus(true, `🟢 서버 실시간 연결됨 (${profiles.length}명)`);
       renderHostViews();
       toast(`🔄 최신 데이터 ${profiles.length}명을 불러왔습니다.`);
     } catch (err) {
-      toast(`⚠️ 불러오기 실패: ${err.message}`);
+      alert(`데이터 불러오기 실패:\n${err.message}`);
     }
   };
 
@@ -421,10 +440,10 @@ function initHostMode() {
     $("btn-confirm-reset").disabled = true;
     $("btn-confirm-reset").textContent = "삭제 중...";
     try {
-      const [pSnap, mSnap] = await Promise.all([
-        getDocs(collection(db, "profiles")),
-        getDocs(collection(db, "messages"))
-      ]);
+      const [pSnap, mSnap] = await withTimeout(
+        Promise.all([getDocs(collection(db, "profiles")), getDocs(collection(db, "messages"))]),
+        10000
+      );
       await Promise.all([
         ...pSnap.docs.map((d) => deleteDoc(d.ref)),
         ...mSnap.docs.map((d) => deleteDoc(d.ref))
@@ -433,7 +452,7 @@ function initHostMode() {
       $("reset-modal").style.display = "none";
       toast("✅ 모든 데이터가 깔끔하게 초기화되었습니다!");
     } catch (err) {
-      $("reset-error").textContent = "초기화 실패: Firestore 규칙에서 delete 권한을 확인해 주세요.";
+      $("reset-error").textContent = `초기화 실패: ${err.message}`;
     } finally {
       $("btn-confirm-reset").disabled = false;
       $("btn-confirm-reset").textContent = "🗑️ 전체 삭제 실행";
