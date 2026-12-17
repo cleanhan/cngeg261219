@@ -4,6 +4,9 @@ const BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG
 const API_KEY = FIREBASE_CONFIG.apiKey;
 const MAX_REACT_PER_EMOJI = 5;
 
+// 이모티콘 가중치 (🔥 금손 3점, 😂 웃김 2점, ❤️ 공감 1점)
+const calcEmojiScore = (p) => (p.gold || 0) * 3 + (p.laugh || 0) * 2 + (p.heart || 0) * 1;
+
 // 프리셋 캐릭터 6종
 const makePresetSvg = (bg, emoji, label) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="32" fill="${bg}"/><text x="100" y="118" font-size="84" text-anchor="middle">${emoji}</text></svg>`;
@@ -33,6 +36,7 @@ let isFirstLoad = true;
 let newlyAddedIds = new Set();
 let activeClientTab = "studio";
 let isSpinning = false;
+let formPopulated = false;
 
 const $ = (id) => document.getElementById(id);
 const toast = (msg) => {
@@ -42,7 +46,7 @@ const toast = (msg) => {
   setTimeout(() => el.classList.remove("show"), 3000);
 };
 
-// 🎉 경량 캔버스 폭죽(컨페티) 효과
+// 🎉 폭죽 효과
 function launchConfetti(count = 70) {
   const canvas = $("confetti-canvas");
   if (!canvas) return;
@@ -67,11 +71,7 @@ function launchConfetti(count = 70) {
     pieces.forEach((p) => {
       if (p.life <= 0) return;
       alive = true;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.38;
-      p.rot += p.vrot;
-      p.life -= 0.014;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.38; p.rot += p.vrot; p.life -= 0.014;
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.translate(p.x, p.y);
@@ -86,7 +86,7 @@ function launchConfetti(count = 70) {
   requestAnimationFrame(frame);
 }
 
-// 🔥 이모지 플로팅 효과 (+1 🔥)
+// 🔥 이모지 플로팅 효과
 function spawnFloatingEmoji(btn, emoji) {
   const rect = btn.getBoundingClientRect();
   const el = document.createElement("div");
@@ -97,6 +97,40 @@ function spawnFloatingEmoji(btn, emoji) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 850);
 }
+
+// 🔍 프로필 전체 상세 보기 모달 (어느 화면에서든 클릭 시)
+function openProfileDetail(profileId) {
+  const p = profiles.find((x) => x.id === profileId);
+  if (!p) return;
+  const totalScore = calcEmojiScore(p);
+  $("profile-detail-body").innerHTML = `
+    <div class="detail-top">
+      <img src="${p.avatar}" alt="${p.nickname}" />
+      <div>
+        <span class="badge" style="margin-bottom:6px;">${p.region} · ${p.level}</span>
+        <div class="detail-nick">${p.nickname}</div>
+        <div class="detail-sub">${p.name} 선생님</div>
+      </div>
+    </div>
+    <div class="detail-quote">"${p.intro}"</div>
+    <div class="detail-grid">
+      <div class="detail-item"><span>🛠️ 최애 구글 도구</span><strong>${p.tool}</strong></div>
+      <div class="detail-item"><span>🔋 주말 충전 방식</span><strong>${p.weekend}</strong></div>
+      <div class="detail-item" style="grid-column:1 / -1;"><span>🎯 올해 교실 키워드</span><strong>${p.keyword}</strong></div>
+    </div>
+    <div class="detail-reacts">
+      <span>🔥 ${p.gold || 0}</span>
+      <span>😂 ${p.laugh || 0}</span>
+      <span>❤️ ${p.heart || 0}</span>
+      <span style="color:#2563eb;">🏆 ${totalScore}점</span>
+    </div>`;
+  $("profile-detail-modal").style.display = "flex";
+}
+
+$("btn-close-detail").onclick = () => ($("profile-detail-modal").style.display = "none");
+$("profile-detail-modal").onclick = (e) => {
+  if (e.target.id === "profile-detail-modal") $("profile-detail-modal").style.display = "none";
+};
 
 // Firestore REST 헬퍼
 const toFsFields = (obj) => {
@@ -167,6 +201,42 @@ function showError(msg) {
   } else toast(msg);
 }
 
+// 내 기존 프로필을 폼에 자동 채우기 (1인 1등록 후 수정 모드)
+function populateMyFormIfExists() {
+  if (isHost || formPopulated || !myId) return;
+  const me = profiles.find((p) => p.id === myId);
+  if (!me) return;
+  formPopulated = true;
+
+  $("f-name").value = me.name || "";
+  $("f-nickname").value = me.nickname || "";
+  $("f-region").value = me.region || REGIONS[0];
+  $("f-level").value = me.level || LEVELS[0];
+  $("f-tool").value = me.tool || TOOLS[0];
+  $("f-intro").value = me.intro || "";
+
+  if (me.avatar) {
+    uploadedAvatarData = me.avatar;
+    $("avatar-preview").src = me.avatar;
+    $("avatar-preview").style.display = "inline-block";
+    $("avatar-placeholder").style.display = "none";
+  }
+  if (me.weekend) {
+    selectedWeekend = me.weekend;
+    $("weekend-chips").querySelectorAll(".chip").forEach((c) => {
+      c.classList.toggle("selected", c.textContent === me.weekend);
+    });
+  }
+  if (me.keyword) {
+    selectedKeyword = me.keyword;
+    $("keyword-chips").querySelectorAll(".chip").forEach((c) => {
+      c.classList.toggle("selected", c.textContent === me.keyword);
+    });
+  }
+  $("edit-mode-badge").style.display = "inline-block";
+  $("btn-submit-profile").textContent = "✏️ 내 프로필 수정하기";
+}
+
 // 데이터 동기화
 async function syncData(includeMessages = true) {
   try {
@@ -210,6 +280,17 @@ async function syncData(includeMessages = true) {
     isFirstLoad = false;
     profiles = pList;
     messages = mList;
+
+    // 관리자가 전체 초기화를 했을 때 내 localStorage ID도 정리
+    if (myId && !profiles.some((p) => p.id === myId)) {
+      myId = "";
+      formPopulated = false;
+      localStorage.removeItem("geg_my_id");
+      if ($("edit-mode-badge")) $("edit-mode-badge").style.display = "none";
+      if ($("btn-submit-profile")) $("btn-submit-profile").textContent = "🚀 충남 GEG 커넥트에 등록하기";
+    } else {
+      populateMyFormIfExists();
+    }
 
     setConnectionStatus(true, `🟢 실시간 연결됨 (${profiles.length}명)`);
     if ($("host-error-banner")) $("host-error-banner").style.display = "none";
@@ -362,6 +443,7 @@ function initClientMode() {
     document.querySelector('[data-tab="match"]').click();
   };
 
+  // 프로필 등록 / 수정 (1인 1프로필 보장)
   $("profile-form").onsubmit = async (e) => {
     e.preventDefault();
     if (!selectedWeekend || !selectedKeyword) {
@@ -369,16 +451,28 @@ function initClientMode() {
     }
     const submitBtn = $("btn-submit-profile");
     submitBtn.disabled = true;
-    submitBtn.textContent = "⏳ 서버에 등록 중입니다...";
+    submitBtn.textContent = "⏳ 서버에 저장 중입니다...";
 
     try {
-      const id = myId || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const existing = profiles.find((p) => p.id === id);
+      const nameVal = $("f-name").value.trim();
+      const regionVal = $("f-region").value;
+      const levelVal = $("f-level").value;
+
+      // 1) 이미 내 ID가 있거나, 2) 같은 이름+지역+학교급으로 등록된 기존 프로필이 있으면 해당 ID로 수정
+      let existing = profiles.find((p) => p.id === myId);
+      if (!existing) {
+        existing = profiles.find(
+          (p) => p.name === nameVal && p.region === regionVal && p.level === levelVal
+        );
+      }
+      const isEdit = Boolean(existing);
+      const id = existing ? existing.id : `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
       await fsSet("profiles", id, {
-        name: $("f-name").value.trim(),
+        name: nameVal,
         nickname: $("f-nickname").value.trim(),
-        region: $("f-region").value,
-        level: $("f-level").value,
+        region: regionVal,
+        level: levelVal,
         tool: $("f-tool").value,
         weekend: selectedWeekend,
         keyword: selectedKeyword,
@@ -392,13 +486,19 @@ function initClientMode() {
 
       myId = id;
       localStorage.setItem("geg_my_id", id);
+      formPopulated = true;
       await syncData(true);
-      submitBtn.textContent = "✅ 등록 완료! (다시 수정하기)";
+
+      $("edit-mode-badge").style.display = "inline-block";
+      submitBtn.textContent = "✏️ 내 프로필 수정하기";
+      $("complete-modal-title").textContent = isEdit
+        ? "프로필 수정이 완료되었습니다!"
+        : "프로필 등록이 완료되었습니다!";
       $("complete-modal").style.display = "flex";
       launchConfetti(80);
     } catch (err) {
-      alert(`등록에 실패했습니다.\n원인: ${err.message}`);
-      submitBtn.textContent = "🚀 충남 GEG 커넥트에 등록하기";
+      alert(`저장에 실패했습니다.\n원인: ${err.message}`);
+      submitBtn.textContent = myId ? "✏️ 내 프로필 수정하기" : "🚀 충남 GEG 커넥트에 등록하기";
     } finally {
       submitBtn.disabled = false;
     }
@@ -421,7 +521,13 @@ function getMatchInfo(a, b) {
 
 function renderMatches() {
   const me = profiles.find((p) => p.id === myId);
-  const others = profiles.filter((p) => p.id !== myId);
+  // 본인(ID 일치 또는 이름+지역+학교급 일치) 완벽 제외
+  const others = me
+    ? profiles.filter(
+        (p) => p.id !== me.id && !(p.name === me.name && p.region === me.region && p.level === me.level)
+      )
+    : [];
+
   if (!me || others.length === 0) {
     $("match-empty").style.display = "block";
     $("match-content").style.display = "none";
@@ -433,7 +539,7 @@ function renderMatches() {
   const soul = scored[0], parallel = scored[scored.length - 1];
 
   const cardHtml = (p, isSoul) => `
-    <div style="display:flex;gap:14px;align-items:center;margin-bottom:8px;">
+    <div class="clickable-profile" data-detail-id="${p.id}" style="display:flex;gap:14px;align-items:center;margin-bottom:8px;">
       <img src="${p.avatar}" style="width:82px;height:82px;border-radius:16px;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.12);" />
       <div style="flex:1;">
         <strong style="font-size:17px;">${p.nickname}</strong>
@@ -458,6 +564,10 @@ function renderMatches() {
 
   $("soulmate-body").innerHTML = cardHtml(soul, true);
   $("parallel-body").innerHTML = cardHtml(parallel, false);
+
+  document.querySelectorAll("#tab-match [data-detail-id]").forEach((el) => {
+    el.onclick = () => openProfileDetail(el.dataset.detailId);
+  });
 
   document.querySelectorAll(".quick-hi5-chip").forEach((btn) => {
     btn.onclick = async () => {
@@ -496,7 +606,7 @@ function renderGallery() {
       return `<button class="react-btn ${maxed}" data-id="${p.id}" data-type="${type}">${emojiMap[type]} <span>${p[type] || 0}</span></button>`;
     };
     return `
-      <div class="profile-card">
+      <div class="profile-card clickable-profile" data-detail-id="${p.id}">
         <img src="${p.avatar}" alt="${p.nickname}" />
         <div class="profile-body">
           <strong>${p.nickname}</strong>
@@ -510,8 +620,16 @@ function renderGallery() {
       </div>`;
   }).join("");
 
+  document.querySelectorAll("#gallery-grid .profile-card").forEach((card) => {
+    card.onclick = (e) => {
+      if (e.target.closest(".react-btn")) return; // 이모티콘 클릭 시 모달 열지 않음
+      openProfileDetail(card.dataset.detailId);
+    };
+  });
+
   document.querySelectorAll(".react-btn").forEach((btn) => {
-    btn.onclick = async () => {
+    btn.onclick = async (e) => {
+      e.stopPropagation();
       const id = btn.dataset.id, type = btn.dataset.type;
       const key = `${id}_${type}`;
       const used = myReactCounts[key] || 0;
@@ -587,7 +705,7 @@ function initHostMode() {
 
     const renderSlot = (p, cls) => {
       stage.innerHTML = `
-        <div class="slot-card ${cls}">
+        <div class="slot-card ${cls} ${cls === "winner" ? "clickable-profile" : ""}" ${cls === "winner" ? `data-detail-id="${p.id}"` : ""}>
           <img src="${p.avatar}" alt="${p.nickname}" />
           <div class="slot-info">
             <h3>${cls === "winner" ? "🎉 " : ""}${p.nickname}</h3>
@@ -595,6 +713,9 @@ function initHostMode() {
             <div class="quote">"${p.intro}"</div>
           </div>
         </div>`;
+      if (cls === "winner") {
+        stage.querySelector("[data-detail-id]").onclick = () => openProfileDetail(p.id);
+      }
     };
 
     let step = 0;
@@ -604,7 +725,7 @@ function initHostMode() {
       if (step < totalSteps) {
         const rand = profiles[Math.floor(Math.random() * profiles.length)];
         renderSlot(rand, "spinning");
-        const delay = 55 + Math.pow(step, 1.7) * 2.2; // 점점 느려지는 슬롯머신 감속
+        const delay = 55 + Math.pow(step, 1.7) * 2.2;
         setTimeout(tick, delay);
       } else {
         pickedRouletteIds.add(winner.id);
@@ -618,8 +739,11 @@ function initHostMode() {
   };
 
   $("btn-export-csv").onclick = () => {
-    const header = "이름,부캐별명,지역,학교급,최애도구,주말충전,교실키워드,한줄인사,금손,웃김,공감\n";
-    const rows = profiles.map((p) => [p.name, p.nickname, p.region, p.level, p.tool, p.weekend, p.keyword, `"${p.intro}"`, p.gold||0, p.laugh||0, p.heart||0].join(",")).join("\n");
+    const header = "이름,부캐별명,지역,학교급,최애도구,주말충전,교실키워드,한줄인사,금손,웃김,공감,가중치총점\n";
+    const rows = profiles.map((p) => [
+      p.name, p.nickname, p.region, p.level, p.tool, p.weekend, p.keyword,
+      `"${p.intro}"`, p.gold || 0, p.laugh || 0, p.heart || 0, calcEmojiScore(p)
+    ].join(",")).join("\n");
     const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -663,7 +787,7 @@ function initHostMode() {
 function renderHostViews(replayCascade = false) {
   $("host-wall-empty").style.display = profiles.length === 0 ? "block" : "none";
   $("host-wall-grid").innerHTML = profiles.map((p, idx) => `
-    <div class="host-wall-card ${newlyAddedIds.has(p.id) ? "new-arrival" : ""}" style="--i:${replayCascade ? idx : 0};${!replayCascade && !newlyAddedIds.has(p.id) ? 'animation:none;opacity:1;' : ''}">
+    <div class="host-wall-card ${newlyAddedIds.has(p.id) ? "new-arrival" : ""}" data-detail-id="${p.id}" style="--i:${replayCascade ? idx : 0};${!replayCascade && !newlyAddedIds.has(p.id) ? 'animation:none;opacity:1;' : ''}">
       <img src="${p.avatar}" alt="${p.nickname}" />
       <div class="info">
         <strong>${p.nickname}</strong>
@@ -671,20 +795,24 @@ function renderHostViews(replayCascade = false) {
       </div>
     </div>`).join("");
 
-  // 포디움 (금손 TOP 3)
-  const topGold = [...profiles].sort((a, b) => (b.gold || 0) - (a.gold || 0)).slice(0, 3);
+  // 포디움 (이모티콘 3종 가중치 합산 TOP 3: 🔥×3 + 😂×2 + ❤️×1)
+  const topGold = [...profiles]
+    .sort((a, b) => calcEmojiScore(b) - calcEmojiScore(a) || (b.gold || 0) - (a.gold || 0))
+    .slice(0, 3);
+
   if (topGold.length) {
     const order = [topGold[1], topGold[0], topGold[2]].filter(Boolean);
     $("award-goldhands").innerHTML = `<div class="podium-wrap">${order.map((p) => {
       const rank = topGold.indexOf(p) + 1;
       const medal = rank === 1 ? "🥇 1위" : rank === 2 ? "🥈 2위" : "🥉 3위";
+      const total = calcEmojiScore(p);
       return `
-        <div class="podium-item podium-${rank}">
+        <div class="podium-item podium-${rank}" data-detail-id="${p.id}">
           <img src="${p.avatar}" alt="${p.nickname}" />
           <div class="podium-bar">
-            <div>${medal}</div>
+            <div>${medal} · ${total}점</div>
             <div style="font-size:14px;margin:2px 0;">${p.nickname}</div>
-            <div style="font-size:12px;opacity:0.9;">🔥 ${p.gold || 0}</div>
+            <div class="podium-emojis">🔥${p.gold || 0} · 😂${p.laugh || 0} · ❤️${p.heart || 0}</div>
           </div>
         </div>`;
     }).join("")}</div>`;
@@ -702,11 +830,16 @@ function renderHostViews(replayCascade = false) {
   }
   $("award-couple").innerHTML = best.a
     ? `<div class="couple-stage">
-        <div class="couple-person"><img src="${best.a.avatar}" /><div><strong>${best.a.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.a.name} (${best.a.region})</div></div>
+        <div class="couple-person" data-detail-id="${best.a.id}"><img src="${best.a.avatar}" /><div><strong>${best.a.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.a.name} (${best.a.region})</div></div>
         <div style="text-align:center;"><div class="couple-heart">💘</div><div class="badge">${best.score}% 일치</div></div>
-        <div class="couple-person"><img src="${best.b.avatar}" /><div><strong>${best.b.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.b.name} (${best.b.region})</div></div>
+        <div class="couple-person" data-detail-id="${best.b.id}"><img src="${best.b.avatar}" /><div><strong>${best.b.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.b.name} (${best.b.region})</div></div>
       </div>`
     : `<p class="desc">2명 이상 등록 시 자동 계산됩니다.</p>`;
+
+  // 관리자 화면 내 모든 프로필 클릭 시 상세 모달 연결
+  document.querySelectorAll("#host-dashboard [data-detail-id]").forEach((el) => {
+    el.onclick = () => openProfileDetail(el.dataset.detailId);
+  });
 
   // 실시간 통계 (도구 & 지역 TOP 5)
   const countBy = (key) => {
