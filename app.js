@@ -2,6 +2,7 @@ import { FIREBASE_CONFIG, HOST_PIN, REGIONS, LEVELS, TOOLS, WEEKENDS, KEYWORDS }
 
 const BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
 const API_KEY = FIREBASE_CONFIG.apiKey;
+const MAX_REACT_PER_EMOJI = 5;
 
 // 프리셋 캐릭터 6종
 const makePresetSvg = (bg, emoji, label) => {
@@ -20,6 +21,7 @@ const PRESET_AVATARS = [
 let profiles = [];
 let messages = [];
 let myId = localStorage.getItem("geg_my_id") || "";
+let myReactCounts = JSON.parse(localStorage.getItem("geg_react_counts") || "{}");
 let uploadedAvatarData = "";
 let selectedWeekend = "";
 let selectedKeyword = "";
@@ -30,6 +32,7 @@ let knownMessageIds = new Set();
 let isFirstLoad = true;
 let newlyAddedIds = new Set();
 let activeClientTab = "studio";
+let isSpinning = false;
 
 const $ = (id) => document.getElementById(id);
 const toast = (msg) => {
@@ -39,7 +42,63 @@ const toast = (msg) => {
   setTimeout(() => el.classList.remove("show"), 3000);
 };
 
-// Firestore REST 변환 헬퍼
+// 🎉 경량 캔버스 폭죽(컨페티) 효과
+function launchConfetti(count = 70) {
+  const canvas = $("confetti-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const colors = ["#2563eb", "#7c3aed", "#ec4899", "#f59e0b", "#10b981", "#38bdf8"];
+  const pieces = Array.from({ length: count }, () => ({
+    x: canvas.width * (0.2 + Math.random() * 0.6),
+    y: canvas.height * 0.35,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 12 - 4,
+    size: 6 + Math.random() * 7,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    rot: Math.random() * 360,
+    vrot: (Math.random() - 0.5) * 14,
+    life: 1
+  }));
+  function frame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    pieces.forEach((p) => {
+      if (p.life <= 0) return;
+      alive = true;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.38;
+      p.rot += p.vrot;
+      p.life -= 0.014;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+      ctx.restore();
+    });
+    if (alive) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  requestAnimationFrame(frame);
+}
+
+// 🔥 이모지 플로팅 효과 (+1 🔥)
+function spawnFloatingEmoji(btn, emoji) {
+  const rect = btn.getBoundingClientRect();
+  const el = document.createElement("div");
+  el.className = "float-emoji";
+  el.textContent = `+1 ${emoji}`;
+  el.style.left = `${rect.left + rect.width / 2}px`;
+  el.style.top = `${rect.top}px`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 850);
+}
+
+// Firestore REST 헬퍼
 const toFsFields = (obj) => {
   const fields = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -48,7 +107,6 @@ const toFsFields = (obj) => {
   }
   return { fields };
 };
-
 const fromFsDoc = (doc) => {
   const id = doc.name.split("/").pop();
   const data = { id };
@@ -59,7 +117,6 @@ const fromFsDoc = (doc) => {
   }
   return data;
 };
-
 async function fsList(col) {
   const res = await fetch(`${BASE_URL}/${col}?pageSize=100&key=${API_KEY}`);
   if (!res.ok) {
@@ -69,7 +126,6 @@ async function fsList(col) {
   const json = await res.json();
   return (json.documents || []).map(fromFsDoc);
 }
-
 async function fsSet(col, id, obj) {
   const res = await fetch(`${BASE_URL}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`, {
     method: "PATCH",
@@ -81,11 +137,8 @@ async function fsSet(col, id, obj) {
     throw new Error(err?.error?.message || `HTTP ${res.status}`);
   }
 }
-
 async function fsDelete(col, id) {
-  const res = await fetch(`${BASE_URL}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`, {
-    method: "DELETE"
-  });
+  const res = await fetch(`${BASE_URL}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
@@ -106,18 +159,15 @@ function setConnectionStatus(ok, text) {
   el.classList.remove("live", "error");
   el.classList.add(ok ? "live" : "error");
 }
-
 function showError(msg) {
   setConnectionStatus(false, "🔴 연결 오류");
   if (isHost && $("host-error-banner")) {
     $("host-error-banner").style.display = "block";
     $("host-error-banner").textContent = msg;
-  } else {
-    toast(msg);
-  }
+  } else toast(msg);
 }
 
-// 데이터 동기화 (필요한 컬렉션만 효율적으로 갱신)
+// 데이터 동기화
 async function syncData(includeMessages = true) {
   try {
     const pList = await fsList("profiles");
@@ -127,32 +177,34 @@ async function syncData(includeMessages = true) {
     if (includeMessages && !isHost) {
       mList = await fsList("messages");
       mList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-      // 나에게 새로 도착한 하이파이브 알림
       if (!isFirstLoad && myId) {
         mList.forEach((m) => {
           if (m.toId === myId && !knownMessageIds.has(m.id)) {
             toast(`💌 ${m.fromName}님이 하이파이브를 보냈어요!`);
+            launchConfetti(35);
           }
         });
       }
       knownMessageIds = new Set(mList.map((m) => m.id));
     }
 
+    let hasNewArrival = false;
     if (!isFirstLoad) {
       pList.forEach((p) => {
         if (!knownProfileIds.has(p.id)) {
           newlyAddedIds.add(p.id);
+          hasNewArrival = true;
           if (isHost) {
-            toast(`🎉 ${p.nickname} (${p.name} · ${p.region}) 선생님이 방금 등록하셨습니다!`);
+            toast(`🎉 ${p.nickname} (${p.name} · ${p.region}) 선생님이 방금 입장하셨습니다!`);
           }
           setTimeout(() => {
             newlyAddedIds.delete(p.id);
-            if (isHost) renderHostViews();
+            if (isHost) renderHostViews(false);
           }, 8000);
         }
       });
     }
+    if (hasNewArrival && isHost) launchConfetti(55);
 
     knownProfileIds = new Set(pList.map((p) => p.id));
     isFirstLoad = false;
@@ -164,7 +216,7 @@ async function syncData(includeMessages = true) {
     if ($("total-count")) $("total-count").textContent = profiles.length;
     if ($("host-count")) $("host-count").textContent = profiles.length;
 
-    if (isHost) renderHostViews();
+    if (isHost) renderHostViews(false);
     else { renderGallery(); renderMatches(); renderInbox(); }
   } catch (err) {
     console.error("동기화 오류:", err);
@@ -172,19 +224,14 @@ async function syncData(includeMessages = true) {
   }
 }
 
-// 최초 1회 즉시 동기화
 syncData(true);
-
-// 실시간 자동 갱신 주기 설정
 if (isHost) {
-  setInterval(() => {
-    if (document.visibilityState === "visible") syncData(false);
-  }, 5000); // 관리자는 5초마다 자동 갱신
+  setInterval(() => { if (document.visibilityState === "visible") syncData(false); }, 5000);
 } else {
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    if (activeClientTab === "match") syncData(true);      // 매칭/하이파이브 탭: 프로필+메시지 8초마다 갱신
-    else if (activeClientTab === "gallery") syncData(false); // 우리들의 프로필 탭: 이모티콘/프로필 8초마다 갱신
+    if (activeClientTab === "match") syncData(true);
+    else if (activeClientTab === "gallery") syncData(false);
   }, 8000);
 }
 
@@ -348,6 +395,7 @@ function initClientMode() {
       await syncData(true);
       submitBtn.textContent = "✅ 등록 완료! (다시 수정하기)";
       $("complete-modal").style.display = "flex";
+      launchConfetti(80);
     } catch (err) {
       alert(`등록에 실패했습니다.\n원인: ${err.message}`);
       submitBtn.textContent = "🚀 충남 GEG 커넥트에 등록하기";
@@ -360,14 +408,15 @@ function initClientMode() {
   $("filter-level").onchange = renderGallery;
 }
 
-function calcScore(a, b) {
-  let s = 0;
-  if (a.region === b.region) s += 20;
-  if (a.level === b.level) s += 20;
-  if (a.tool === b.tool) s += 20;
-  if (a.weekend === b.weekend) s += 20;
-  if (a.keyword === b.keyword) s += 20;
-  return s;
+function getMatchInfo(a, b) {
+  let score = 0;
+  const commons = [];
+  if (a.region === b.region) { score += 20; commons.push(`📍 ${a.region}`); }
+  if (a.level === b.level) { score += 20; commons.push(`🏫 ${a.level}`); }
+  if (a.tool === b.tool) { score += 20; commons.push(`🛠️ ${a.tool}`); }
+  if (a.weekend === b.weekend) { score += 20; commons.push(`🔋 ${a.weekend}`); }
+  if (a.keyword === b.keyword) { score += 20; commons.push(`🎯 ${a.keyword}`); }
+  return { score, commons };
 }
 
 function renderMatches() {
@@ -380,34 +429,49 @@ function renderMatches() {
   }
   $("match-empty").style.display = "none";
   $("match-content").style.display = "block";
-  const scored = others.map((o) => ({ ...o, score: calcScore(me, o) })).sort((a, b) => b.score - a.score);
+  const scored = others.map((o) => ({ ...o, ...getMatchInfo(me, o) })).sort((a, b) => b.score - a.score);
   const soul = scored[0], parallel = scored[scored.length - 1];
 
-  const cardHtml = (p) => `
-    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
-      <img src="${p.avatar}" style="width:72px;height:72px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
-      <div>
-        <strong>${p.nickname}</strong> (${p.name} · ${p.region} ${p.level})<br/>
-        <span class="badge">일치율 ${p.score}%</span>
-        <p style="font-size:13px;color:#475569;margin-top:4px;">"${p.intro}"</p>
+  const cardHtml = (p, isSoul) => `
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:8px;">
+      <img src="${p.avatar}" style="width:82px;height:82px;border-radius:16px;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.12);" />
+      <div style="flex:1;">
+        <strong style="font-size:17px;">${p.nickname}</strong>
+        <div style="font-size:13px;color:#64748b;font-weight:600;">${p.name} · ${p.region} ${p.level}</div>
+        <p style="font-size:13px;color:#334155;margin-top:4px;">"${p.intro}"</p>
       </div>
     </div>
-    <div class="btn-row">
-      <button class="btn small primary hi5-btn" data-to="${p.id}" data-name="${p.name}">👋 반가워요 하이파이브!</button>
+    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:${isSoul ? '#be185d' : '#6d28d9'};">
+      <span>${isSoul ? '소울메이트 일치율' : '반전 매력 지수'}</span>
+      <span>${p.score}%</span>
+    </div>
+    <div class="match-meter-wrap"><div class="match-meter-bar" style="width:${Math.max(12, p.score)}%"></div></div>
+    <div class="match-common-tags">
+      ${p.commons.length ? p.commons.map((c) => `<span class="common-tag">공통점 ${c}</span>`).join("") : `<span class="common-tag">✨ 서로 다른 매력으로 시너지!</span>`}
+    </div>
+    <div class="quick-hi5-row">
+      <button class="quick-hi5-chip" data-to="${p.id}" data-msg="👋 반가워요! 쉬는 시간에 인사 나눠요!">👋 반가워요!</button>
+      <button class="quick-hi5-chip" data-to="${p.id}" data-msg="☕ 쉬는 시간에 커피 한 잔 같이해요!">☕ 커피 한 잔!</button>
+      <button class="quick-hi5-chip" data-to="${p.id}" data-msg="🔥 AI 캐릭터 정말 금손이시네요!">🔥 캐릭터 금손!</button>
+      <button class="quick-hi5-chip custom-hi5" data-to="${p.id}" data-name="${p.name}">✍️ 직접 쓰기</button>
     </div>`;
 
-  $("soulmate-body").innerHTML = cardHtml(soul);
-  $("parallel-body").innerHTML = cardHtml(parallel);
+  $("soulmate-body").innerHTML = cardHtml(soul, true);
+  $("parallel-body").innerHTML = cardHtml(parallel, false);
 
-  document.querySelectorAll(".hi5-btn").forEach((btn) => {
+  document.querySelectorAll(".quick-hi5-chip").forEach((btn) => {
     btn.onclick = async () => {
-      const text = prompt(`${btn.dataset.name} 선생님께 보낼 한 줄 인사:`, "반가워요! 쉬는 시간에 인사 나눠요 😊");
+      let text = btn.dataset.msg;
+      if (btn.classList.contains("custom-hi5")) {
+        text = prompt(`${btn.dataset.name} 선생님께 보낼 한 줄 인사:`, "반가워요! 오늘 연수 함께 즐겨요 😊");
+      }
       if (!text) return;
       const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       await fsSet("messages", msgId, {
         fromName: `${me.nickname}(${me.name})`, toId: btn.dataset.to, text, createdAt: Date.now()
       });
-      toast("💌 디지털 하이파이브를 보냈습니다!");
+      launchConfetti(35);
+      toast("💌 디지털 하이파이브를 날렸습니다!");
       await syncData(true);
     };
   });
@@ -416,40 +480,63 @@ function renderMatches() {
 function renderInbox() {
   const mine = messages.filter((m) => m.toId === myId);
   $("inbox-list").innerHTML = mine.length
-    ? mine.map((m) => `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>${m.fromName}</strong>: ${m.text}</div>`).join("")
-    : `<p class="desc">아직 도착한 인사가 없습니다. 먼저 하이파이브를 보내보세요!</p>`;
+    ? mine.map((m) => `<div class="inbox-item"><strong>💌 ${m.fromName}</strong><div style="margin-top:4px;font-size:14px;">${m.text}</div></div>`).join("")
+    : `<p class="desc">아직 도착한 인사가 없습니다. 위의 인사 칩을 눌러 먼저 하이파이브를 보내보세요!</p>`;
 }
 
 function renderGallery() {
   const r = $("filter-region").value, l = $("filter-level").value;
   const list = profiles.filter((p) => (!r || p.region === r) && (!l || p.level === l));
-  $("gallery-grid").innerHTML = list.map((p) => `
-    <div class="profile-card">
-      <img src="${p.avatar}" alt="${p.nickname}" />
-      <div class="profile-body">
-        <strong>${p.nickname}</strong>
-        <span style="font-size:12px;color:#64748b;">${p.name} · ${p.region} ${p.level}</span>
-        <p style="font-size:13px;">${p.intro}</p>
-        <div class="tags">
-          <span class="tag">#${p.tool}</span><span class="tag">#${p.weekend}</span><span class="tag">#${p.keyword}</span>
+  const emojiMap = { gold: "🔥", laugh: "😂", heart: "❤️" };
+
+  $("gallery-grid").innerHTML = list.map((p) => {
+    const mkBtn = (type) => {
+      const used = myReactCounts[`${p.id}_${type}`] || 0;
+      const maxed = used >= MAX_REACT_PER_EMOJI ? "maxed" : "";
+      return `<button class="react-btn ${maxed}" data-id="${p.id}" data-type="${type}">${emojiMap[type]} <span>${p[type] || 0}</span></button>`;
+    };
+    return `
+      <div class="profile-card">
+        <img src="${p.avatar}" alt="${p.nickname}" />
+        <div class="profile-body">
+          <strong>${p.nickname}</strong>
+          <span style="font-size:12px;color:#64748b;">${p.name} · ${p.region} ${p.level}</span>
+          <p style="font-size:13px;">${p.intro}</p>
+          <div class="tags">
+            <span class="tag">#${p.tool}</span><span class="tag">#${p.weekend}</span><span class="tag">#${p.keyword}</span>
+          </div>
+          <div class="react-row">${mkBtn("gold")}${mkBtn("laugh")}${mkBtn("heart")}</div>
         </div>
-        <div class="react-row">
-          <button class="react-btn" data-id="${p.id}" data-type="gold">🔥 ${p.gold || 0}</button>
-          <button class="react-btn" data-id="${p.id}" data-type="laugh">😂 ${p.laugh || 0}</button>
-          <button class="react-btn" data-id="${p.id}" data-type="heart">❤️ ${p.heart || 0}</button>
-        </div>
-      </div>
-    </div>`).join("");
+      </div>`;
+  }).join("");
 
   document.querySelectorAll(".react-btn").forEach((btn) => {
     btn.onclick = async () => {
-      const target = profiles.find((p) => p.id === btn.dataset.id);
+      const id = btn.dataset.id, type = btn.dataset.type;
+      const key = `${id}_${type}`;
+      const used = myReactCounts[key] || 0;
+      if (used >= MAX_REACT_PER_EMOJI) {
+        btn.classList.remove("shake");
+        void btn.offsetWidth;
+        btn.classList.add("shake");
+        return toast(`${emojiMap[type]} 이모티콘은 선생님당 최대 ${MAX_REACT_PER_EMOJI}번까지 누를 수 있어요!`);
+      }
+      const target = profiles.find((p) => p.id === id);
       if (!target) return;
-      const type = btn.dataset.type;
+
+      myReactCounts[key] = used + 1;
+      localStorage.setItem("geg_react_counts", JSON.stringify(myReactCounts));
       target[type] = (target[type] || 0) + 1;
-      renderGallery(); // 클릭 즉시 숫자 반영
-      const { id, ...rest } = target;
-      await fsSet("profiles", id, rest);
+
+      btn.querySelector("span").textContent = target[type];
+      btn.classList.remove("pop");
+      void btn.offsetWidth;
+      btn.classList.add("pop");
+      if (myReactCounts[key] >= MAX_REACT_PER_EMOJI) btn.classList.add("maxed");
+      spawnFloatingEmoji(btn, emojiMap[type]);
+
+      const { id: docId, ...rest } = target;
+      await fsSet("profiles", docId, rest);
     };
   });
 }
@@ -460,7 +547,7 @@ function initHostMode() {
     if ($("pin-input").value === HOST_PIN) {
       $("pin-overlay").style.display = "none";
       $("host-dashboard").style.display = "block";
-      renderHostViews();
+      renderHostViews(true);
     } else {
       $("pin-error").textContent = "PIN 번호가 일치하지 않습니다.";
     }
@@ -473,6 +560,7 @@ function initHostMode() {
       document.querySelectorAll(".host-tab, .host-panel").forEach((el) => el.classList.remove("active"));
       btn.classList.add("active");
       $(`htab-${btn.dataset.htab}`).classList.add("active");
+      if (btn.dataset.htab === "wall") renderHostViews(true);
     };
   });
 
@@ -481,16 +569,52 @@ function initHostMode() {
     toast(`🔄 최신 데이터 ${profiles.length}명을 불러왔습니다.`);
   };
 
+  // 🎰 슬롯머신 랜덤 룰렛
   $("btn-spin-roulette").onclick = () => {
+    if (isSpinning) return;
     if (profiles.length === 0) return toast("등록된 선생님이 없습니다.");
-    const pool = profiles.filter((p) => !pickedRouletteIds.has(p.id));
+    let pool = profiles.filter((p) => !pickedRouletteIds.has(p.id));
     if (pool.length === 0) {
       pickedRouletteIds.clear();
-      return toast("전원 추첨 완료! 룰렛을 초기화했습니다.");
+      pool = [...profiles];
+      toast("🔄 전원 추첨 완료! 룰렛을 새로 시작합니다.");
     }
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    pickedRouletteIds.add(pick.id);
-    $("roulette-display").innerHTML = `🎉 ${pick.nickname}<br/><span style="font-size:18px;color:#475569;font-weight:600;">${pick.name} (${pick.region} ${pick.level}) — "${pick.intro}"</span>`;
+
+    isSpinning = true;
+    $("btn-spin-roulette").disabled = true;
+    const winner = pool[Math.floor(Math.random() * pool.length)];
+    const stage = $("roulette-stage");
+
+    const renderSlot = (p, cls) => {
+      stage.innerHTML = `
+        <div class="slot-card ${cls}">
+          <img src="${p.avatar}" alt="${p.nickname}" />
+          <div class="slot-info">
+            <h3>${cls === "winner" ? "🎉 " : ""}${p.nickname}</h3>
+            <div class="meta">${p.name} · ${p.region} ${p.level} · #${p.tool}</div>
+            <div class="quote">"${p.intro}"</div>
+          </div>
+        </div>`;
+    };
+
+    let step = 0;
+    const totalSteps = 22;
+    const tick = () => {
+      step++;
+      if (step < totalSteps) {
+        const rand = profiles[Math.floor(Math.random() * profiles.length)];
+        renderSlot(rand, "spinning");
+        const delay = 55 + Math.pow(step, 1.7) * 2.2; // 점점 느려지는 슬롯머신 감속
+        setTimeout(tick, delay);
+      } else {
+        pickedRouletteIds.add(winner.id);
+        renderSlot(winner, "winner");
+        launchConfetti(110);
+        isSpinning = false;
+        $("btn-spin-roulette").disabled = false;
+      }
+    };
+    tick();
   };
 
   $("btn-export-csv").onclick = () => {
@@ -536,10 +660,10 @@ function initHostMode() {
   };
 }
 
-function renderHostViews() {
+function renderHostViews(replayCascade = false) {
   $("host-wall-empty").style.display = profiles.length === 0 ? "block" : "none";
-  $("host-wall-grid").innerHTML = profiles.map((p) => `
-    <div class="host-wall-card ${newlyAddedIds.has(p.id) ? "new-arrival" : ""}">
+  $("host-wall-grid").innerHTML = profiles.map((p, idx) => `
+    <div class="host-wall-card ${newlyAddedIds.has(p.id) ? "new-arrival" : ""}" style="--i:${replayCascade ? idx : 0};${!replayCascade && !newlyAddedIds.has(p.id) ? 'animation:none;opacity:1;' : ''}">
       <img src="${p.avatar}" alt="${p.nickname}" />
       <div class="info">
         <strong>${p.nickname}</strong>
@@ -547,19 +671,58 @@ function renderHostViews() {
       </div>
     </div>`).join("");
 
+  // 포디움 (금손 TOP 3)
   const topGold = [...profiles].sort((a, b) => (b.gold || 0) - (a.gold || 0)).slice(0, 3);
-  $("award-goldhands").innerHTML = topGold.length
-    ? topGold.map((p, i) => `<p style="margin:10px 0;font-size:16px;">${i + 1}위. <strong>${p.nickname}</strong> (${p.name}) — 🔥 ${p.gold || 0}</p>`).join("")
-    : `<p class="desc">등록된 데이터가 없습니다.</p>`;
+  if (topGold.length) {
+    const order = [topGold[1], topGold[0], topGold[2]].filter(Boolean);
+    $("award-goldhands").innerHTML = `<div class="podium-wrap">${order.map((p) => {
+      const rank = topGold.indexOf(p) + 1;
+      const medal = rank === 1 ? "🥇 1위" : rank === 2 ? "🥈 2위" : "🥉 3위";
+      return `
+        <div class="podium-item podium-${rank}">
+          <img src="${p.avatar}" alt="${p.nickname}" />
+          <div class="podium-bar">
+            <div>${medal}</div>
+            <div style="font-size:14px;margin:2px 0;">${p.nickname}</div>
+            <div style="font-size:12px;opacity:0.9;">🔥 ${p.gold || 0}</div>
+          </div>
+        </div>`;
+    }).join("")}</div>`;
+  } else {
+    $("award-goldhands").innerHTML = `<p class="desc">등록된 데이터가 없습니다.</p>`;
+  }
 
+  // 최고의 소울메이트 콤비
   let best = { score: -1, a: null, b: null };
   for (let i = 0; i < profiles.length; i++) {
     for (let j = i + 1; j < profiles.length; j++) {
-      const s = calcScore(profiles[i], profiles[j]);
+      const s = getMatchInfo(profiles[i], profiles[j]).score;
       if (s > best.score) best = { score: s, a: profiles[i], b: profiles[j] };
     }
   }
   $("award-couple").innerHTML = best.a
-    ? `<p style="font-size:20px;margin-top:12px;"><strong>${best.a.nickname}(${best.a.name})</strong> ❤️ <strong>${best.b.nickname}(${best.b.name})</strong></p><p style="color:#2563eb;font-weight:700;margin-top:6px;">일치율 ${best.score}%</p>`
+    ? `<div class="couple-stage">
+        <div class="couple-person"><img src="${best.a.avatar}" /><div><strong>${best.a.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.a.name} (${best.a.region})</div></div>
+        <div style="text-align:center;"><div class="couple-heart">💘</div><div class="badge">${best.score}% 일치</div></div>
+        <div class="couple-person"><img src="${best.b.avatar}" /><div><strong>${best.b.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.b.name} (${best.b.region})</div></div>
+      </div>`
     : `<p class="desc">2명 이상 등록 시 자동 계산됩니다.</p>`;
+
+  // 실시간 통계 (도구 & 지역 TOP 5)
+  const countBy = (key) => {
+    const map = {};
+    profiles.forEach((p) => { if (p[key]) map[p[key]] = (map[p[key]] || 0) + 1; });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  };
+  const renderBars = (title, items) => {
+    const max = Math.max(1, ...items.map((x) => x[1]));
+    return `<div><h3 style="font-size:15px;margin-bottom:10px;">${title}</h3>${
+      items.length ? items.map(([k, v]) => `
+        <div class="stat-row">
+          <div class="stat-label"><span>${k}</span><span>${v}명</span></div>
+          <div class="stat-track"><div class="stat-fill" style="width:${(v / max) * 100}%"></div></div>
+        </div>`).join("") : `<p class="desc">데이터 대기 중</p>`
+    }</div>`;
+  };
+  $("award-stats").innerHTML = renderBars("🛠️ 최애 구글 도구 TOP 5", countBy("tool")) + renderBars("📍 참여 지역 TOP 5", countBy("region"));
 }
