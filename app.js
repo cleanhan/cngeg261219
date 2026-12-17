@@ -5,10 +5,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG, HOST_PIN, REGIONS, LEVELS, TOOLS, WEEKENDS, KEYWORDS } from "./config.js";
 
-// Firebase 초기화 (학교/기관 와이파이 지연 및 멈춤 방지용 LongPolling 강제 적용)
+// Firebase 초기화 (네트워크 환경에 맞춰 자동 통신 방식 선택)
 const app = initializeApp(FIREBASE_CONFIG);
 const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true
+  experimentalAutoDetectLongPolling: true
 });
 
 // 프리셋 캐릭터 6종
@@ -33,21 +33,23 @@ let selectedWeekend = "";
 let selectedKeyword = "";
 let camStream = null;
 let pickedRouletteIds = new Set();
+let knownProfileIds = new Set();
+let isFirstLoad = true;
+let newlyAddedIds = new Set();
 
 const $ = (id) => document.getElementById(id);
 const toast = (msg) => {
   const el = $("toast");
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 3000);
+  setTimeout(() => el.classList.remove("show"), 3500);
 };
 
-// 타임아웃 헬퍼 (서버 무응답 시 무한 로딩 방지)
 const withTimeout = (promise, ms = 10000) =>
   Promise.race([
     promise,
     new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("서버 응답 시간 초과 (API 키 도메인 제한 또는 Firestore 규칙을 확인해 주세요)")), ms)
+      setTimeout(() => reject(new Error("서버 응답 시간 초과 (상단 진단 메시지를 확인해 주세요)")), ms)
     )
   ]);
 
@@ -69,18 +71,80 @@ function setConnectionStatus(ok, text) {
   el.classList.add(ok ? "live" : "error");
 }
 
-// 실시간 Firestore 구독
+function showDiagnosticError(msg) {
+  setConnectionStatus(false, "🔴 연결 문제 감지");
+  if ($("host-error-banner")) {
+    $("host-error-banner").style.display = "block";
+    $("host-error-banner").textContent = msg;
+  } else {
+    let banner = $("client-error-banner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "client-error-banner";
+      banner.className = "error-banner";
+      $("client-app").insertBefore(banner, document.querySelector(".tab-nav"));
+    }
+    banner.style.display = "block";
+    banner.textContent = msg;
+  }
+}
+
+// 🔍 2초 자동 연결 진단 (실제 Firebase 서버 응답 확인)
+async function runConnectionDiagnostic() {
+  if (!FIREBASE_CONFIG.projectId || FIREBASE_CONFIG.projectId.includes("여기에_")) {
+    return showDiagnosticError("⚠️ config.js에 Firebase 설정 키가 입력되지 않았습니다.");
+  }
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/profiles?key=${FIREBASE_CONFIG.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const detail = body?.error?.message || res.statusText;
+      showDiagnosticError(`⚠️ Firebase 서버 응답 오류 (${res.status}): ${detail}`);
+    }
+  } catch (err) {
+    showDiagnosticError(`⚠️ Firebase 서버에 도달할 수 없습니다 (네트워크/방화벽 차단): ${err.message}`);
+  }
+}
+runConnectionDiagnostic();
+
+// 실시간 Firestore 구독 (신규 등록 실시간 감지 포함)
 onSnapshot(
   collection(db, "profiles"),
   { includeMetadataChanges: true },
   (snap) => {
-    profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const incoming = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    incoming.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+
     const fromCache = snap.metadata.fromCache;
     setConnectionStatus(
       !fromCache,
-      fromCache ? `🟡 서버 연결 대기 중...` : `🟢 서버 실시간 연결됨 (${profiles.length}명)`
+      fromCache ? `🟡 서버 연결 대기 중...` : `🟢 서버 실시간 연결됨 (${incoming.length}명)`
     );
-    if ($("host-error-banner") && !fromCache) $("host-error-banner").style.display = "none";
+
+    if (!isFirstLoad && !fromCache) {
+      incoming.forEach((p) => {
+        if (!knownProfileIds.has(p.id)) {
+          newlyAddedIds.add(p.id);
+          if (isHost) {
+            toast(`🎉 ${p.nickname} (${p.name} · ${p.region}) 선생님이 방금 등록하셨습니다!`);
+          }
+          setTimeout(() => {
+            newlyAddedIds.delete(p.id);
+            if (isHost) renderHostViews();
+          }, 8000);
+        }
+      });
+    }
+
+    if (!fromCache) {
+      knownProfileIds = new Set(incoming.map((p) => p.id));
+      isFirstLoad = false;
+      if ($("host-error-banner")) $("host-error-banner").style.display = "none";
+      if ($("client-error-banner")) $("client-error-banner").style.display = "none";
+    }
+
+    profiles = incoming;
     if ($("total-count")) $("total-count").textContent = profiles.length;
     if ($("host-count")) $("host-count").textContent = profiles.length;
 
@@ -89,11 +153,7 @@ onSnapshot(
   },
   (err) => {
     console.error("Firestore profiles 구독 오류:", err);
-    setConnectionStatus(false, "🔴 연결 오류");
-    if ($("host-error-banner")) {
-      $("host-error-banner").style.display = "block";
-      $("host-error-banner").textContent = `⚠️ Firebase 연결 실패: ${err.message}`;
-    }
+    showDiagnosticError(`⚠️ Firebase 구독 실패: ${err.message}`);
   }
 );
 
@@ -116,7 +176,6 @@ function initClientMode() {
     };
   });
 
-  // 프리셋 캐릭터 렌더링
   const presetBox = $("preset-grid");
   PRESET_AVATARS.forEach((item) => {
     const btn = document.createElement("button");
@@ -226,13 +285,11 @@ function initClientMode() {
     img.src = URL.createObjectURL(file);
   };
 
-  // 등록 완료 모달 확인 버튼
   $("btn-complete-ok").onclick = () => {
     $("complete-modal").style.display = "none";
     document.querySelector('[data-tab="match"]').click();
   };
 
-  // 프로필 등록 (10초 타임아웃 적용)
   $("profile-form").onsubmit = async (e) => {
     e.preventDefault();
     if (!selectedWeekend || !selectedKeyword) {
@@ -387,7 +444,6 @@ function initHostMode() {
     };
   });
 
-  // 🔄 수동 새로고침
   $("btn-host-refresh").onclick = async () => {
     try {
       const snap = await withTimeout(getDocs(collection(db, "profiles")), 10000);
@@ -401,7 +457,6 @@ function initHostMode() {
     }
   };
 
-  // 🎲 비중복 랜덤 룰렛
   $("btn-spin-roulette").onclick = () => {
     if (profiles.length === 0) return toast("등록된 선생님이 없습니다.");
     const pool = profiles.filter((p) => !pickedRouletteIds.has(p.id));
@@ -414,7 +469,6 @@ function initHostMode() {
     $("roulette-display").innerHTML = `🎉 ${pick.nickname}<br/><span style="font-size:18px;color:#475569;font-weight:600;">${pick.name} (${pick.region} ${pick.level}) — "${pick.intro}"</span>`;
   };
 
-  // 📥 CSV 백업
   $("btn-export-csv").onclick = () => {
     const header = "이름,부캐별명,지역,학교급,최애도구,주말충전,교실키워드,한줄인사,금손,웃김,공감\n";
     const rows = profiles.map((p) => [p.name, p.nickname, p.region, p.level, p.tool, p.weekend, p.keyword, `"${p.intro}"`, p.gold||0, p.laugh||0, p.heart||0].join(",")).join("\n");
@@ -425,7 +479,6 @@ function initHostMode() {
     a.click();
   };
 
-  // 🗑️ 관리자 화면 원클릭 전체 초기화 모달
   $("btn-open-reset").onclick = () => {
     $("reset-pin-input").value = "";
     $("reset-error").textContent = "";
@@ -449,6 +502,7 @@ function initHostMode() {
         ...mSnap.docs.map((d) => deleteDoc(d.ref))
       ]);
       pickedRouletteIds.clear();
+      knownProfileIds.clear();
       $("reset-modal").style.display = "none";
       toast("✅ 모든 데이터가 깔끔하게 초기화되었습니다!");
     } catch (err) {
@@ -463,7 +517,7 @@ function initHostMode() {
 function renderHostViews() {
   $("host-wall-empty").style.display = profiles.length === 0 ? "block" : "none";
   $("host-wall-grid").innerHTML = profiles.map((p) => `
-    <div class="host-wall-card">
+    <div class="host-wall-card ${newlyAddedIds.has(p.id) ? "new-arrival" : ""}">
       <img src="${p.avatar}" alt="${p.nickname}" />
       <div class="info">
         <strong>${p.nickname}</strong>
