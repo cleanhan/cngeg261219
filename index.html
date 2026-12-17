@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>충남 GEG 나노바나나 부캐 도감 & 소울메이트</title>
+  <title>충남 GEG 커넥트 — 서로를 알아가는 AI 프로필</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -11,24 +11,24 @@
   <div id="client-app" class="app-container">
     <header class="app-header">
       <div class="brand">
-        <span class="badge">충남 GEG 네트워킹</span>
-        <h1>🍌 나노바나나 부캐 도감</h1>
+        <span class="badge">충남 GEG 네트워킹 세션</span>
+        <h1>🤝 충남 GEG 커넥트</h1>
       </div>
       <div id="connection-status" class="status-pill">연결 중...</div>
     </header>
 
     <nav class="tab-nav">
       <button class="tab-btn active" data-tab="studio">📸 1. 스튜디오</button>
-      <button class="tab-btn" data-tab="register">✨ 2. 부캐 등록</button>
+      <button class="tab-btn" data-tab="register">✨ 2. 프로필 등록</button>
       <button class="tab-btn" data-tab="match">💘 3. 매칭 & 인사</button>
-      <button class="tab-btn" data-tab="gallery">📚 4. 전체 도감 (<span id="total-count">0</span>)</button>
+      <button class="tab-btn" data-tab="gallery">👥 4. 우리들의 프로필 (<span id="total-count">0</span>)</button>
     </nav>
 
     <!-- 탭 1: 스튜디오 -->
     <section id="tab-studio" class="tab-panel active">
       <div class="card">
         <h2>Step 1. 크롬북 카메라로 셀카 찍기</h2>
-        <p class="desc">찍은 사진을 저장한 뒤, Gemini(나노바나나3)에 올려 캐릭터로 변신시켜 보세요!</p>
+        <p class="desc">찍은 사진을 저장한 뒤, Gemini(나노바나나3)에 올려 나만의 캐릭터 프로필로 변신시켜 보세요!</p>
         <div class="camera-box">
           <video id="webcam" autoplay playsinline></video>
           <canvas id="snapshot-canvas" style="display:none;"></canvas>
@@ -42,7 +42,7 @@
       </div>
 
       <div class="card">
-        <h2>Step 2. 나노바나나3 캐릭터 프롬프트 복사</h2>
+        <h2>Step 2. Gemini(나노바나나3) 캐릭터 프롬프트 복사</h2>
         <p class="desc">마음에 드는 스타일을 복사해서 Gemini에 사진과 함께 붙여넣으세요.</p>
         <div class="prompt-grid">
           <div class="prompt-card">
@@ -79,17 +79,16 @@
       </div>
     </section>
 
-    <!-- 탭 2: 부캐 등록 -->
+    <!-- 탭 2: 프로필 등록 -->
     <section id="tab-register" class="tab-panel">
       <form id="profile-form" class="card">
-        <h2>✨ 나의 충남 GEG 부캐 등록</h2>
+        <h2>✨ 나의 충남 GEG 프로필 등록</h2>
         <div class="upload-area">
           <img id="avatar-preview" src="" alt="미리보기" style="display:none;" />
-          <div id="avatar-placeholder">🎨 완성된 나노바나나 캐릭터 이미지를 올려주세요 (클릭 또는 드래그)</div>
+          <div id="avatar-placeholder">🎨 완성된 AI 캐릭터 이미지를 올려주세요 (클릭 또는 드래그)</div>
           <input type="file" id="avatar-input" accept="image/*" />
         </div>
 
-        <!-- 프리셋 아바타 선택 영역 -->
         <div class="preset-section">
           <p class="preset-label">💡 이미지 생성이 어렵거나 쑥스러우신가요? 아래 기본 캐릭터를 골라보세요!</p>
           <div id="preset-grid" class="preset-grid"></div>
@@ -114,14 +113,14 @@
           <div id="keyword-chips" class="chip-grid-3"></div>
         </div>
 
-        <button type="submit" id="btn-submit-profile" class="btn primary full">🚀 충남 GEG 도감에 등록하기</button>
+        <button type="submit" id="btn-submit-profile" class="btn primary full">🚀 충남 GEG 커넥트에 등록하기</button>
       </form>
     </section>
 
     <!-- 탭 3: 매칭 & 인사 -->
     <section id="tab-match" class="tab-panel">
       <div id="match-empty" class="card center">
-        <p>먼저 <strong>[2. 부캐 등록]</strong> 탭에서 내 프로필을 등록하면 소울메이트가 자동 매칭됩니다!</p>
+        <p>먼저 <strong>[2. 프로필 등록]</strong> 탭에서 내 프로필을 등록하면 소울메이트가 자동 매칭됩니다!</p>
       </div>
       <div id="match-content" style="display:none;">
         <div class="match-grid">
@@ -141,7 +140,7 @@
       </div>
     </section>
 
-    <!-- 탭 4: 전체 도감 -->
+    <!-- 탭 4: 우리들의 프로필 -->
     <section id="tab-gallery" class="tab-panel">
       <div class="filter-bar">
         <select id="filter-region"><option value="">전체 시·군</option></select>
@@ -153,7 +152,6 @@
 
   <!-- ================= 진행자 전용 화면 (?mode=host) ================= -->
   <div id="host-app" class="host-container" style="display:none;">
-    <!-- PIN 잠금 오버레이 -->
     <div id="pin-overlay" class="pin-overlay">
       <div class="pin-box">
         <span class="badge">충남 GEG 진행자 전용</span>
@@ -165,7 +163,6 @@
       </div>
     </div>
 
-    <!-- 진행자 대시보드 (참가자 화면과 동일한 밝은 톤앤매너) -->
     <div id="host-dashboard" style="display:none;">
       <header class="host-header">
         <div>
@@ -173,10 +170,10 @@
             <span class="badge">충남 GEG 진행자 스크린</span>
             <span id="host-connection-status" class="status-pill">연결 중...</span>
           </div>
-          <h1>🍌 실시간 부캐 아바타 월 (<span id="host-count">0</span>명)</h1>
+          <h1>🤝 충남 GEG 실시간 프로필 월 (<span id="host-count">0</span>명)</h1>
         </div>
         <div class="host-actions">
-          <button class="btn small host-tab active" data-htab="wall">🖼️ 20인 아바타 월</button>
+          <button class="btn small host-tab active" data-htab="wall">🖼️ 20인 프로필 월</button>
           <button class="btn small host-tab" data-htab="awards">🏆 어워즈 & 통계</button>
           <button class="btn small host-tab" data-htab="roulette">🎲 랜덤 룰렛</button>
           <button id="btn-host-refresh" class="btn small outline">🔄 새로고침</button>
@@ -189,8 +186,8 @@
 
       <main id="htab-wall" class="host-panel active">
         <div id="host-wall-empty" class="card center" style="display:none;padding:48px;">
-          <p style="font-size:18px;font-weight:700;margin-bottom:8px;">아직 등록된 선생님이 없습니다 🍌</p>
-          <p class="desc" style="margin-bottom:0;">선생님들이 부캐를 등록하면 이곳에 실시간으로 캐릭터 카드가 나타납니다.</p>
+          <p style="font-size:18px;font-weight:700;margin-bottom:8px;">아직 등록된 선생님이 없습니다 🤝</p>
+          <p class="desc" style="margin-bottom:0;">선생님들이 프로필을 등록하면 이곳에 실시간으로 캐릭터 카드가 나타납니다.</p>
         </div>
         <div id="host-wall-grid" class="host-wall-grid"></div>
       </main>
@@ -202,7 +199,7 @@
             <div id="award-couple"></div>
           </div>
           <div class="card">
-            <h2>🔥 오늘의 나노바나나 금손 TOP 3</h2>
+            <h2>🔥 오늘의 AI 캐릭터 금손 TOP 3</h2>
             <div id="award-goldhands"></div>
           </div>
         </div>
@@ -223,8 +220,8 @@
   <div id="complete-modal" class="modal-overlay" style="display:none;">
     <div class="modal-box">
       <div style="font-size:44px;">🎉</div>
-      <h3>부캐 등록이 완료되었습니다!</h3>
-      <p class="desc" style="margin-bottom:4px;">충남 GEG 도감에 내 캐릭터가 등록되었어요.<br/>이제 나와 가장 잘 맞는 소울메이트를 확인해 보세요!</p>
+      <h3>프로필 등록이 완료되었습니다!</h3>
+      <p class="desc" style="margin-bottom:4px;">충남 GEG 커넥트에 내 프로필이 등록되었어요.<br/>이제 나와 가장 잘 맞는 소울메이트를 확인해 보세요!</p>
       <button id="btn-complete-ok" class="btn primary full">확인 (소울메이트 보러가기)</button>
     </div>
   </div>
