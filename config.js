@@ -1,11 +1,11 @@
 // Firebase 설정 (Firebase 콘솔 > 프로젝트 설정 > 내 앱에서 복사한 값 입력)
 export const FIREBASE_CONFIG = {
-  apiKey: "여기에_API_KEY_입력",
-  authDomain: "여기에_AUTH_DOMAIN_입력",
-  projectId: "여기에_PROJECT_ID_입력",
-  storageBucket: "여기에_STORAGE_BUCKET_입력",
-  messagingSenderId: "여기에_SENDER_ID_입력",
-  appId: "여기에_APP_ID_입력"
+  apiKey: "AIzaSy...",                  // ← 실제 키 값
+  authDomain: "chungnam-geg.firebaseapp.com",
+  projectId: "chungnam-geg-xxxx",       // ← 여기가 비었거나 '여기에_'가 남아있던 것!
+  storageBucket: "chungnam-geg.firebasestorage.app",
+  messagingSenderId: "1234567890",
+  appId: "1:1234567890:web:abcdef..."
 };
 
 // 진행자 전용 스크린 비밀번호
