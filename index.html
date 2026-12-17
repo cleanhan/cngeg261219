@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>충남 GEG 나노바나나 부캐 도감 &amp; 소울메이트 매칭</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & Inter Fonts -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            googleBlue: '#4285F4',
+            googleRed: '#EA4335',
+            googleYellow: '#FBBC05',
+            googleGreen: '#34A853',
+          },
+          animation: {
+            'pop-in': 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+            'float': 'float 3s ease-in-out infinite',
+          },
+          keyframes: {
+            popIn: {
+              '0%': { opacity: '0', transform: 'scale(0.94) translateY(8px)' },
+              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-6px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #f8fbff 0%, #fefdf8 50%, #f4fbf7 100%);
+      min-height: 100vh;
+    }
+    .trading-card {
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .trading-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 28px -10px rgba(66, 133, 244, 0.2);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .tab-btn.active {
+      background-color: #4285F4;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(66, 133, 244, 0.3);
+    }
+    .chip-btn.selected {
+      background-color: #4285F4;
+      color: #ffffff;
+      border-color: #4285F4;
+      box-shadow: 0 2px 8px rgba(66, 133, 244, 0.25);
+    }
+    .host-tab-btn.active {
+      background-color: #38bdf8;
+      color: #0f172a;
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.35);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 flex flex-col">
+
+  <!-- 데모 모드 안내 배너 (Firebase 키 미입력 시에만 자동 표시) -->
+  <div id="demo-banner" class="hidden bg-amber-500 text-slate-950 text-xs sm:text-sm font-extrabold py-2 px-4 text-center z-50">
+    ⚠️ 현재 <strong>데모 모드</strong>입니다 (Firebase 키 미입력). 데이터는 이 브라우저(localStorage)에만 저장됩니다. 실전 배포 시 <code>index.html</code> 상단의 <code>FIREBASE_CONFIG</code>를 입력해 주세요.
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 참여자 전용 앱 래퍼 (진행자 버튼 완전 숨김) -->
+  <!-- ========================================================= -->
+  <div id="participant-app" class="flex-1 flex flex-col">
+    <!-- 상단 네비게이션 헤더 -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <!-- 로고 및 타이틀 -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-googleBlue via-googleRed to-googleYellow p-0.5 shadow-sm flex-shrink-0">
+              <div class="w-full h-full bg-white rounded-[14px] flex items-center justify-center text-xl">
+                🍌
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-extrabold tracking-wider uppercase px-2 py-0.5 rounded-full bg-blue-50 text-googleBlue border border-blue-100">CHUNGNAM GEG</span>
+                <span id="sync-status-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  ● 실시간 연결 중
+                </span>
+              </div>
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+                나노바나나 부캐 도감 &amp; 소울메이트 매칭
+              </h1>
+            </div>
+          </div>
+
+          <!-- 참여자 4대 메인 탭 -->
+          <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 no-scrollbar" id="main-nav">
+            <button data-tab="studio" onclick="switchTab('studio')" class="tab-btn active whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+              <span>📸</span> 스튜디오 (Step 1~3)
+            </button>
+            <button data-tab="register" onclick="switchTab('register')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+              <span>✨</span> 내 부캐 등록
+            </button>
+            <button data-tab="match" onclick="switchTab('match')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5 relative">
+              <span>💘</span> 소울메이트 매칭
+              <span id="unread-badge" class="hidden absolute -top-1 -right-1 bg-googleRed text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+            </button>
+            <button data-tab="gallery" onclick="switchTab('gallery')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+              <span>📚</span> 충남 GEG 도감
+              <span id="nav-count" class="ml-0.5 text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700">0</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 콘텐츠 컨테이너 -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: 📸 스튜디오 (Step 1 ~ Step 3 통합 가이드) -->
+      <!-- ========================================================= -->
+      <section id="tab-studio" class="tab-panel space-y-6 animate-pop-in">
+        <!-- 상단 안내 배너 -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1 text-xs font-bold text-googleBlue bg-blue-50 px-3 py-1 rounded-full mb-2">
+              ⏱️ 9분 Gemini 실습 가이드
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Step 1~3만 따라 하면 <span class="text-googleBlue">나노바나나3 부캐 &amp; 별명</span> 완성! 🍌
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+              셀카를 찍고 Gemini에서 캐릭터를 만든 뒤, <strong>같은 채팅창에서 바로</strong> 부캐 별명까지 뽑아보세요.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" class="px-4 py-3 rounded-2xl bg-blue-50 hover:bg-blue-100 text-googleBlue font-extrabold text-sm border border-blue-200 transition flex items-center gap-1.5">
+              <span>✨</span> Gemini 새 창 열기 ↗
+            </a>
+            <button onclick="switchTab('register')" class="px-5 py-3 rounded-2xl bg-googleGreen hover:bg-emerald-600 text-white font-bold text-sm shadow-md shadow-emerald-500/20 transition flex items-center gap-2">
+              <span>완성! 부캐 등록하기</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 1 & Step 2 2단 배치 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- STEP 1: 크롬북 셀카 찍고 저장하기 -->
+          <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2.5 py-1 rounded-xl bg-googleBlue text-white text-xs font-black">STEP 1</span>
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">크롬북 셀카 찍고 저장하기</h3>
+              </div>
+            </div>
+
+            <div class="relative w-full aspect-square max-h-[340px] mx-auto rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-200 flex items-center justify-center">
+              <div id="camera-placeholder" class="text-center p-6 text-slate-300 space-y-3">
+                <div class="text-5xl">📷</div>
+                <p class="text-sm font-medium leading-relaxed">웹캠으로 밝게 웃는 셀카를 찍어<br/>PNG로 바로 저장해 보세요.</p>
+                <button onclick="startCamera()" class="px-5 py-2.5 rounded-xl bg-googleBlue hover:bg-blue-600 text-white font-bold text-sm shadow-lg transition">
+                  카메라 켜기
+                </button>
+              </div>
+
+              <div id="camera-error" class="hidden text-center p-6 text-amber-200 space-y-3">
+                <div class="text-4xl">⚠️</div>
+                <p class="text-sm font-medium leading-relaxed">
+                  카메라 권한이 거부되었거나 연결된 웹캠을 찾을 수 없습니다.
+                </p>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                  주소창 왼쪽 자물쇠에서 카메라를 허용하시거나,<br/>
+                  <strong>[✨ 내 부캐 등록]</strong> 탭에서 귀여운 기본 캐릭터 6종을 바로 선택해 참여하실 수 있습니다!
+                </p>
+                <button onclick="startCamera()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition">
+                  다시 시도
+                </button>
+              </div>
+
+              <video id="webcam-video" autoplay playsinline muted class="hidden w-full h-full object-cover transform -scale-x-100"></video>
+              <img id="captured-photo" alt="촬영된 셀카" class="hidden w-full h-full object-cover" />
+              <canvas id="webcam-canvas" class="hidden"></canvas>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button id="btn-snap" onclick="takeSnapshot()" class="hidden flex-1 py-3 px-4 rounded-2xl bg-googleBlue hover:bg-blue-600 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                <span>📸</span> 1클릭 촬영하기
+              </button>
+              <button id="btn-retake" onclick="retakePhoto()" class="hidden py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition flex items-center justify-center gap-1.5">
+                <span>🔄</span> 다시 찍기
+              </button>
+              <button id="btn-download" onclick="downloadSnapshot()" class="hidden flex-1 py-3 px-4 rounded-2xl bg-googleGreen hover:bg-emerald-600 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-1.5">
+                <span>💾</span> PNG 다운로드
+              </button>
+            </div>
+
+            <div class="mt-4 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 text-xs text-slate-600 leading-relaxed">
+              💡 <strong>Tip:</strong> 다운로드된 파일(`chungnam-geg-selfie.png`)을 Gemini 채팅창에 드래그해서 올리고 Step 2 프롬프트를 붙여넣으세요!
+            </div>
+          </div>
+
+          <!-- STEP 2: 나노바나나3 캐릭터 프롬프트 3종 -->
+          <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="px-2.5 py-1 rounded-xl bg-googleYellow text-slate-900 text-xs font-black">STEP 2</span>
+                  <h3 class="text-base sm:text-lg font-extrabold text-slate-900">나노바나나3 캐릭터 프롬프트 (택 1)</h3>
+                </div>
+                <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-googleBlue hover:underline">
+                  Gemini 바로가기 ↗
+                </a>
+              </div>
+              <div class="space-y-3.5" id="prompt-cards-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: 같은 채팅창에서 부캐 별명 & 한 줄 인사 뽑기 (실시간 프롬프트 빌더) -->
+        <div class="bg-gradient-to-br from-rose-50/70 via-white to-amber-50/60 rounded-3xl p-5 sm:p-7 border-2 border-rose-200/70 shadow-sm space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="px-2.5 py-1 rounded-xl bg-googleRed text-white text-xs font-black">STEP 3</span>
+              <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">같은 채팅창에서 부캐 별명 &amp; 한 줄 인사 뽑기</h3>
+            </div>
+            <span class="text-xs font-bold text-rose-600 bg-rose-100/80 px-3 py-1 rounded-full">
+              ✨ 아래 3칸을 채우면 프롬프트가 자동 완성됩니다!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 space-y-3 bg-white p-4 sm:p-5 rounded-2xl border border-rose-100 shadow-sm">
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">📍 나의 지역 / 학교급</label>
+                <input type="text" id="builder-region" oninput="updateStep3Prompt()" placeholder="예: 천안 초등"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-googleBlue outline-none text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">🔋 나의 취미 / 특기</label>
+                <input type="text" id="builder-hobby" oninput="updateStep3Prompt()" placeholder="예: 캠핑, 커피 마니아"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-googleBlue outline-none text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">🎯 올해 교실 목표</label>
+                <input type="text" id="builder-goal" oninput="updateStep3Prompt()" placeholder="예: AI로 업무 시간 절반 줄이기"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-googleBlue outline-none text-sm font-medium" />
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 flex flex-col justify-between space-y-3">
+              <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-extrabold text-slate-500">자동 생성된 Gemini 프롬프트</span>
+                  <button onclick="copyStep3Prompt()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-googleBlue text-white text-xs font-extrabold transition flex items-center gap-1.5 shadow">
+                    <span>📋</span> 프롬프트 원클릭 복사
+                  </button>
+                </div>
+                <pre id="step3-prompt-preview" class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100"></pre>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 leading-relaxed flex items-start gap-2.5">
+                <span class="text-base">💡</span>
+                <div>
+                  <strong>프롬프트 꿀팁:</strong> 새 채팅을 열지 말고 <strong>방금 캐릭터 이미지를 만든 채팅창에 이어서</strong> 붙여넣으세요! 결과가 너무 평범하다면 <em>"조금 더 엉뚱하고 웃기게 바꿔줘"</em> 또는 <em>"아재개그 살짝 섞어줘"</em>라고 한 번만 더 요청해 보세요.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: ✨ 내 부캐 등록 -->
+      <!-- ========================================================= -->
+      <section id="tab-register" class="tab-panel hidden space-y-6 animate-pop-in">
+        <div class="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/80 shadow-sm max-w-4xl mx-auto">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-slate-100">
+            <div>
+              <span class="inline-flex items-center gap-1 text-xs font-bold text-googleGreen bg-emerald-50 px-3 py-1 rounded-full mb-2">
+                ✨ 프로필 카드 등록
+              </span>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">나의 충남 GEG 부캐 등록하기</h2>
+              <p class="text-sm text-slate-500 mt-1">캐릭터 이미지와 5가지 키워드를 등록하면 바로 소울메이트를 찾아드려요!</p>
+            </div>
+            <div id="edit-mode-badge" class="hidden px-3 py-1.5 rounded-xl bg-blue-50 text-googleBlue text-xs font-bold border border-blue-200">
+              ✏️ 내 프로필 수정 모드
+            </div>
+          </div>
+
+          <form id="profile-form" onsubmit="handleProfileSubmit(event)" class="mt-6 space-y-7">
+            <!-- 1. 캐릭터 이미지 업로드 & 기본 SVG 프리셋 6종 -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+              <div class="md:col-span-5 flex flex-col items-center">
+                <label class="block text-sm font-bold text-slate-700 mb-2 self-start">1. 내 부캐 캐릭터 이미지 *</label>
+                <div id="drop-zone" onclick="document.getElementById('avatar-file-input').click()"
+                     class="w-full aspect-square max-w-[240px] rounded-3xl border-2 border-dashed border-blue-300 bg-blue-50/40 hover:bg-blue-50 transition cursor-pointer flex flex-col items-center justify-center overflow-hidden relative group">
+                  <div id="avatar-preview-container" class="w-full h-full flex items-center justify-center p-2"></div>
+                  <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                    <span class="px-3 py-1.5 rounded-xl bg-white text-slate-800 text-xs font-bold shadow">이미지 업로드 / 변경</span>
+                  </div>
+                </div>
+                <input type="file" id="avatar-file-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+                <p class="text-[11px] text-slate-400 mt-2">드래그앤드롭 지원 · 400×400 자동 압축 (60KB 이하)</p>
+
+                <div class="w-full mt-4">
+                  <p class="text-xs font-bold text-slate-600 mb-2 text-center">또는 귀여운 기본 캐릭터 선택하기</p>
+                  <div class="grid grid-cols-6 gap-2" id="preset-avatar-list"></div>
+                </div>
+              </div>
+
+              <!-- 2. 기본 텍스트 정보 -->
+              <div class="md:col-span-7 space-y-4">
+                <div>
+                  <label class="block text-sm font-bold text-slate-700 mb-1.5">2. 이름 (또는 닉네임) *</label>
+                  <input type="text" id="input-name" required maxlength="15" placeholder="예: 김충남 쌤"
+                         class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-googleBlue focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium transition" />
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-slate-700 mb-1.5">3. Gemini가 지어준 부캐 별명 *</label>
+                  <input type="text" id="input-nickname" required maxlength="20" placeholder="예: 천안 칼퇴 마법사"
+                         class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-googleBlue focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium transition" />
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-slate-700 mb-1.5">4. 오늘 연수 한 줄 인사말 *</label>
+                  <textarea id="input-bio" required rows="3" maxlength="80" placeholder="예: AI로 업무 줄이고 학생들과 더 많이 웃고 싶어요! 반갑습니다 😊"
+                            class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-googleBlue focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium transition resize-none"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- 3. 매칭용 5가지 키워드 선택 -->
+            <div class="space-y-5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-900">5. 소울메이트 매칭용 5가지 키워드 선택 *</h3>
+                <span class="text-xs font-semibold text-googleBlue">각 항목당 1개씩 선택</span>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-2">📍 소속 시·군</label>
+                <div class="flex flex-wrap gap-2" id="chips-region"></div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-2">🏫 학교급 / 기관</label>
+                <div class="flex flex-wrap gap-2" id="chips-school"></div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-2">🛠️ 최애 구글 도구</label>
+                <div class="flex flex-wrap gap-2" id="chips-tool"></div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-2">🔋 주말 충전 방식 (9종)</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="chips-hobby"></div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-2">🎯 올해 교실 키워드 (9종)</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="chips-keyword"></div>
+              </div>
+            </div>
+
+            <div class="pt-4 flex justify-end">
+              <button type="submit" id="btn-submit-profile"
+                      class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-googleBlue to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-extrabold text-base shadow-lg shadow-blue-500/25 transition flex items-center justify-center gap-2">
+                <span>✨</span> 내 부캐 도감에 등록 &amp; 매칭하기
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: 💘 소울메이트 매칭 -->
+      <!-- ========================================================= -->
+      <section id="tab-match" class="tab-panel hidden space-y-6 animate-pop-in">
+        <div id="match-unregistered" class="hidden bg-white rounded-3xl p-10 text-center border border-slate-200/80 shadow-sm max-w-xl mx-auto space-y-4">
+          <div class="text-5xl animate-float">💘</div>
+          <h2 class="text-xl font-extrabold text-slate-900">아직 내 부캐가 등록되지 않았어요!</h2>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            내 부캐를 먼저 등록하면, 충남 GEG 선생님들 중 나와 가장 찰떡궁합인 <strong>소울메이트</strong>와 반전 매력의 <strong>평행우주 선생님</strong>을 실시간으로 찾아드립니다.
+          </p>
+          <button onclick="switchTab('register')" class="px-6 py-3 rounded-2xl bg-googleBlue hover:bg-blue-600 text-white font-bold text-sm shadow-md transition">
+            ✨ 내 부캐 등록하러 가기
+          </button>
+        </div>
+
+        <div id="match-waiting" class="hidden bg-white rounded-3xl p-10 text-center border border-slate-200/80 shadow-sm max-w-xl mx-auto space-y-4">
+          <div class="text-5xl animate-float">⏳</div>
+          <h2 class="text-xl font-extrabold text-slate-900">다른 선생님들의 등록을 기다리고 있어요!</h2>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            다른 선생님이 부캐를 등록하는 즉시 자동으로 소울메이트가 매칭됩니다. 잠시만 기다려 주세요!
+          </p>
+        </div>
+
+        <div id="match-dashboard" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 💘 나의 소울메이트 -->
+            <div class="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 rounded-3xl p-6 border-2 border-rose-200/80 shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-4">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold">
+                    💘 나의 소울메이트 (최고 일치율 쌤)
+                  </span>
+                  <span id="soulmate-score" class="text-2xl font-black text-rose-600">0%</span>
+                </div>
+                <div id="soulmate-card-body"></div>
+              </div>
+              <div id="soulmate-hifive" class="mt-5 pt-4 border-t border-rose-100"></div>
+            </div>
+
+            <!-- 🌌 나의 평행우주 -->
+            <div class="bg-gradient-to-br from-indigo-50 via-white to-blue-50/40 rounded-3xl p-6 border-2 border-indigo-200/80 shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-4">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+                    🌌 나의 평행우주 (가장 다른 쌤)
+                  </span>
+                  <span class="text-xs font-extrabold text-indigo-600 bg-white px-2.5 py-1 rounded-xl border border-indigo-100">
+                    새로운 시너지 ✨
+                  </span>
+                </div>
+                <div id="opposite-card-body"></div>
+              </div>
+              <div id="opposite-hifive" class="mt-5 pt-4 border-t border-indigo-100"></div>
+            </div>
+          </div>
+
+          <!-- 📬 디지털 하이파이브 인사함 -->
+          <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <span>📬</span> 나의 실시간 디지털 하이파이브
+                <span id="inbox-count" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-googleBlue">0</span>
+              </h3>
+              <span class="text-xs text-slate-400">받은 인사와 보낸 인사가 실시간으로 표시됩니다</span>
+            </div>
+            <div id="inbox-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: 📚 충남 GEG 도감 -->
+      <!-- ========================================================= -->
+      <section id="tab-gallery" class="tab-panel hidden space-y-6 animate-pop-in">
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          <div class="flex-1 relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+            <input type="text" id="gallery-search" oninput="renderGallery()" placeholder="선생님 이름 또는 부캐 별명 검색..."
+                   class="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 focus:border-googleBlue outline-none text-sm" />
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="filter-region" onchange="renderGallery()" class="px-3.5 py-2.5 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 bg-white outline-none focus:border-googleBlue">
+              <option value="">전체 시·군</option>
+            </select>
+            <select id="filter-school" onchange="renderGallery()" class="px-3.5 py-2.5 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 bg-white outline-none focus:border-googleBlue">
+              <option value="">전체 학교급</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+      </section>
+    </main>
+
+    <!-- 최하단 푸터 (진행자 버튼 없음 — 순수 참여자 전용) -->
+    <footer class="mt-auto py-5 border-t border-slate-200/60 bg-white/50 text-center">
+      <p class="text-xs text-slate-400">© 2026 충남 GEG (Google Educator Group) · 나노바나나 부캐 도감 &amp; 소울메이트 매칭</p>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 진행자 전용 대시보드 (?mode=host + PIN 0419 인증) -->
+  <!-- ========================================================= -->
+  <div id="host-dashboard" class="hidden fixed inset-0 z-50 bg-slate-950 text-slate-100 overflow-y-auto flex flex-col">
+    <!-- 진행자 상단 컨트롤 바 -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 py-3">
+      <div class="max-w-[1600px] mx-auto flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-lg shadow-lg">
+            🖥️
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">HOST PROJECTOR MODE</span>
+              <span class="text-xs font-bold text-emerald-400">● 실시간 <span id="host-total-badge">0</span>명 참여 중</span>
+            </div>
+            <h1 class="text-base sm:text-lg font-black text-white tracking-tight">충남 GEG 대형 스크린 대시보드</h1>
+          </div>
+        </div>
+
+        <!-- 진행자 3대 뷰 전환 버튼 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button data-host-view="wall" onclick="switchHostView('wall')" class="host-tab-btn active whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5">
+            <span>🖼️</span> 20인 전체 아바타 월 (4×5)
+          </button>
+          <button data-host-view="awards" onclick="switchHostView('awards')" class="host-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5">
+            <span>🏆</span> 스포트라이트 어워즈 &amp; 통계
+          </button>
+          <button data-host-view="roulette" onclick="switchHostView('roulette')" class="host-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5">
+            <span>🎲</span> 랜덤 선생님 스포트라이트 룰렛
+          </button>
+        </div>
+
+        <!-- 우측 관리자 유틸리티 버튼 (CSV 다운로드 / 전체 데이터 초기화) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="downloadCSV()" class="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center gap-1">
+            <span>📥</span> CSV 다운로드
+          </button>
+          <button onclick="openResetModal()" class="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex items-center gap-1">
+            <span>🗑️</span> 전체 데이터 초기화
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 진행자 메인 콘텐츠 -->
+    <div class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col">
+
+      <!-- 뷰 1: 🖼️ 20인 전체 아바타 월 (4x5 풀스크린 그리드) -->
+      <div id="host-view-wall" class="host-view-panel flex-1 flex flex-col animate-pop-in">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-black text-white">🌟 충남 GEG 나노바나나 아바타 월</h2>
+            <p class="text-xs sm:text-sm text-slate-400">선생님들이 등록할 때마다 실시간으로 카드가 채워집니다. 단체 기념사진 배경으로 활용해 보세요!</p>
+          </div>
+          <span class="hidden sm:inline-block px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-sky-300">
+            카드를 클릭하면 크게 볼 수 있습니다
+          </span>
+        </div>
+        <div id="host-wall-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 flex-1"></div>
+      </div>
+
+      <!-- 뷰 2: 🏆 스포트라이트 어워즈 & 통계 -->
+      <div id="host-view-awards" class="host-view-panel hidden space-y-6 animate-pop-in">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-2xl">👩‍🏫</div>
+            <div>
+              <p class="text-xs font-bold text-slate-400">총 참여 선생님</p>
+              <p class="text-3xl font-black text-white"><span id="host-stat-users">0</span><span class="text-base font-bold text-slate-400 ml-1">명</span></p>
+            </div>
+          </div>
+          <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-2xl">👋</div>
+            <div>
+              <p class="text-xs font-bold text-slate-400">주고받은 하이파이브</p>
+              <p class="text-3xl font-black text-white"><span id="host-stat-greetings">0</span><span class="text-base font-bold text-slate-400 ml-1">건</span></p>
+            </div>
+          </div>
+          <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-2xl">🔥</div>
+            <div>
+              <p class="text-xs font-bold text-slate-400">누적 리액션 스티커</p>
+              <p class="text-3xl font-black text-white"><span id="host-stat-reactions">0</span><span class="text-base font-bold text-slate-400 ml-1">개</span></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-900 rounded-3xl p-6 border border-rose-500/30 shadow-lg">
+            <h3 class="text-lg font-black text-rose-400 flex items-center gap-2 mb-5">
+              <span>💘</span> 오늘의 최고 일치율 소울메이트 콤비
+            </h3>
+            <div id="host-award-couple" class="min-h-[180px] flex items-center justify-center"></div>
+          </div>
+
+          <div class="bg-slate-900 rounded-3xl p-6 border border-amber-500/30 shadow-lg">
+            <h3 class="text-lg font-black text-amber-400 flex items-center gap-2 mb-5">
+              <span>🔥</span> 오늘의 나노바나나 금손 쌤 TOP 3
+            </h3>
+            <div id="host-award-fire" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-900 rounded-3xl p-6 border border-slate-800">
+            <h3 class="text-base font-extrabold text-sky-300 mb-4">📍 충남 지역별 참여 분포</h3>
+            <div id="host-chart-regions" class="space-y-3"></div>
+          </div>
+          <div class="bg-slate-900 rounded-3xl p-6 border border-slate-800">
+            <h3 class="text-base font-extrabold text-emerald-300 mb-4">🛠️ 충남 GEG 최애 구글 도구</h3>
+            <div id="host-chart-tools" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 뷰 3: 🎲 랜덤 선생님 스포트라이트 룰렛 -->
+      <div id="host-view-roulette" class="host-view-panel hidden flex-1 flex flex-col items-center justify-center py-4 animate-pop-in">
+        <div class="bg-slate-900 border-2 border-sky-500/30 rounded-3xl max-w-2xl w-full p-6 sm:p-10 text-center shadow-2xl space-y-6">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-400">
+            <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">🎲 30초 미니 인터뷰 스포트라이트</span>
+            <span>남은 후보: <strong id="roulette-remaining-count" class="text-sky-400">0</strong>명</span>
+          </div>
+
+          <div id="host-roulette-stage" class="min-h-[280px] flex flex-col items-center justify-center">
+            <div class="text-6xl mb-4 animate-float">🎯</div>
+            <h3 class="text-2xl font-black text-white">다음 스포트라이트 주인공은 누구일까요?</h3>
+            <p class="text-sm text-slate-400 mt-2">아직 뽑히지 않은 선생님 중 1명을 랜덤으로 추첨합니다.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button id="btn-host-spin" onclick="spinHostRoulette()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-base shadow-lg shadow-amber-500/20 transition transform hover:scale-105">
+              🎲 스포트라이트 추첨 시작!
+            </button>
+            <button onclick="resetRoulettePool()" class="px-4 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700 transition">
+              🔄 추첨 기록 초기화
+            </button>
+          </div>
+
+          <div id="roulette-picked-box" class="hidden pt-4 border-t border-slate-800 text-left">
+            <p class="text-xs font-bold text-slate-500 mb-2">이미 스포트라이트를 받은 선생님:</p>
+            <div id="roulette-picked-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 1: 진행자 PIN 잠금 모달 (?mode=host 전용) -->
+  <!-- ========================================================= -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-6 sm:p-8 text-center shadow-2xl animate-pop-in space-y-5 text-white">
+      <div class="w-14 h-14 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-2xl mx-auto">🔒</div>
+      <div>
+        <h3 class="text-xl font-black">진행자 전용 스크린 잠금</h3>
+        <p class="text-xs text-slate-400 mt-1">대형 프로젝터 대시보드에 진입하려면 4자리 PIN을 입력하세요.</p>
+      </div>
+      <form onsubmit="verifyHostPin(event)" class="space-y-4">
+        <input type="password" id="pin-input" maxlength="4" inputmode="numeric" placeholder="● ● ● ●" autocomplete="off"
+               class="w-full text-center tracking-[0.6em] text-2xl font-black py-3.5 rounded-2xl bg-slate-800 border border-slate-600 focus:border-sky-400 outline-none text-white" />
+        <p id="pin-error" class="hidden text-xs font-bold text-rose-400">PIN 번호가 일치하지 않습니다.</p>
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition">
+          잠금 해제
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 2: 전체 데이터 초기화 2중 확인 모달 (confirm() 대체) -->
+  <!-- ========================================================= -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-[65] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeResetModal()">
+    <div class="bg-slate-900 border-2 border-rose-500/50 rounded-3xl max-w-md w-full p-6 sm:p-7 text-center shadow-2xl animate-pop-in space-y-4 text-white">
+      <div class="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-3xl mx-auto">🗑️</div>
+      <h3 class="text-xl font-black text-rose-400">전체 데이터를 정말 초기화할까요?</h3>
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        등록된 모든 선생님의 프로필과 하이파이브 기록이 영구 삭제됩니다.<br/>
+        실수로 누르는 것을 방지하기 위해 아래 칸에 <strong class="text-rose-300">초기화</strong>라고 입력해 주세요.
+      </p>
+      <input type="text" id="reset-confirm-input" placeholder="초기화" autocomplete="off"
+             class="w-full text-center py-3 rounded-xl bg-slate-800 border border-slate-600 focus:border-rose-400 outline-none text-sm font-bold text-white" />
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeResetModal()" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition">
+          취소
+        </button>
+        <button id="btn-execute-reset" onclick="executeFullReset()" class="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm transition">
+          영구 삭제 실행
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 3: 선생님 카드 상세 & 인사 보내기 모달 -->
+  <!-- ========================================================= -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeDetailModal()">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-pop-in text-slate-800">
+      <div id="detail-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- Firebase v10 Modular SDK & 앱 핵심 스크립트 -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
+      getDocs, onSnapshot, increment
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // [★ 중요 설정 ★] 아래 FIREBASE_CONFIG에 본인의 Firebase 프로젝트 키를 붙여넣으세요!
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyBYB5qZaiCX6b4yv3qSpucyqmIany187V0",
+        authDomain: "chungnam-geg-2026.firebaseapp.com",
+        projectId: "chungnam-geg-2026",
+        storageBucket: "chungnam-geg-2026.firebasestorage.app",
+        messagingSenderId: "1020188626311",
+        appId: "1:1020188626311:web:f7aecc9670e08b00f4d722"
+    };
+
+    // 진행자 전용 스크린(?mode=host) 4자리 비밀번호
+    const HOST_PIN = "0703";
+    // =========================================================================
+
+    const STORAGE_KEYS = {
+      PROFILES: 'chungnam_geg_prod_profiles',
+      HIGHFIVES: 'chungnam_geg_prod_highfives',
+      MY_ID: 'chungnam_geg_prod_uid'
+    };
+
+    const REGIONS = ['천안', '아산', '공주', '서산', '논산', '당진', '보령', '홍성', '예산', '태안', '부여', '서천', '금산', '청양', '계룡'];
+    const SCHOOLS = ['유치원', '초등', '중등', '고등', '특수', '교육청/기관'];
+    const TOOLS = ['Gemini', '클래스룸', '문서/슬라이드', '시트', '설문지', '유튜브/사이트'];
+    const HOBBIES = [
+      '🛋️ 집콕·넷플릭스', '☕ 감성 카페 투어', '⛺ 캠핑·등산·자연',
+      '🏃 러닝·헬스·산책', '🍜 전국 맛집 탐방', '📚 독서·자기계발',
+      '🎮 게임·IT 기기 탐구', '🎵 음악·전시·공연', '✈️ 드라이브·근교 여행'
+    ];
+    const KEYWORDS = [
+      '⚡ 업무 자동화·칼퇴', '🤖 AI 융합수업 도전', '💬 학생 소통·래포 형성',
+      '⚖️ 워라밸·건강 사수', '🚀 새로운 에듀테크 실험', '🤝 동료 교사 협업·나눔',
+      '🎨 창의·프로젝트 수업', '📊 데이터 기반 평가', '🌱 번아웃 예방·힐링'
+    ];
+
+    const IMAGE_PROMPT_RECIPES = [
+      {
+        id: 'pixar',
+        badge: '인기 1위',
+        badgeColor: 'bg-blue-50 text-googleBlue border-blue-100',
+        title: '🎬 3D 애니메이션 히어로 버전',
+        prompt: '이 사진의 인물 특징을 살려서 디즈니·픽사 스타일의 3D 애니메이션 캐릭터로 바꿔줘. 밝게 웃으며 노트북과 따뜻한 커피잔을 들고 있는 교실 속 선생님 모습으로, 배경은 화사한 파스텔 톤으로 그려줘.'
+      },
+      {
+        id: 'lego',
+        badge: 'GEG 강력추천',
+        badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+        title: '🧱 레고 미니피규어 패키지 버전',
+        prompt: '이 사진 속 인물을 귀여운 레고 미니피규어 장난감 패키지로 만들어줘. 패키지 박스 상단에는 "CHUNGNAM GEG"라고 적혀 있고, 옆에는 크롬북, 커피, 칠판 미니 소품 3개가 함께 들어있는 고화질 3D 렌더링 이미지로 만들어줘.'
+      },
+      {
+        id: 'ghibli',
+        badge: '감성 가득',
+        badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        title: '✨ 지브리/수채화 감성 일러스트 버전',
+        prompt: '이 사진의 인물을 따뜻한 수채화 느낌의 지브리 애니메이션 주인공으로 그려줘. 칠판과 창밖 햇살이 비치는 아늑한 교실에서 미소 짓는 선생님의 모습으로 감성 있게 표현해 줘.'
+      }
+    ];
+
+    function createSvgAvatar(bg, shirt, hair, emoji, glasses = false, blush = false) {
+      return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <rect width="200" height="200" fill="${bg}"/>
+        <circle cx="100" cy="188" r="72" fill="${shirt}"/>
+        <circle cx="100" cy="96" r="46" fill="#FFE0BD"/>
+        <path d="M53 90 C53 42, 147 42, 147 90 C142 70, 125 60, 100 60 C75 60, 58 70, 53 90 Z" fill="${hair}"/>
+        <circle cx="83" cy="96" r="5" fill="#1E293B"/>
+        <circle cx="117" cy="96" r="5" fill="#1E293B"/>
+        ${glasses ? `<rect x="70" y="86" width="26" height="18" rx="6" fill="none" stroke="#1E293B" stroke-width="3"/><rect x="104" y="86" width="26" height="18" rx="6" fill="none" stroke="#1E293B" stroke-width="3"/><line x1="96" y1="95" x2="104" y2="95" stroke="#1E293B" stroke-width="3"/>` : ''}
+        ${blush ? `<circle cx="72" cy="107" r="6" fill="#FCA5A5" opacity="0.65"/><circle cx="128" cy="107" r="6" fill="#FCA5A5" opacity="0.65"/>` : ''}
+        <path d="M88 115 Q100 126 112 115" fill="none" stroke="#E53E3E" stroke-width="3.5" stroke-linecap="round"/>
+        <text x="148" y="48" font-size="28">${emoji}</text>
+      </svg>`;
+    }
+
+    const PRESET_AVATARS = {
+      preset1: createSvgAvatar('#E8F0FE', '#4285F4', '#1E293B', '✨', true, false),
+      preset2: createSvgAvatar('#FEF7E0', '#FBBC05', '#5C4033', '☕', false, true),
+      preset3: createSvgAvatar('#E6F4EA', '#34A853', '#2D3748', '⛺', false, false),
+      preset4: createSvgAvatar('#FCE8E6', '#EA4335', '#4A3728', '🎨', false, true),
+      preset5: createSvgAvatar('#F3E8FF', '#8B5CF6', '#374151', '🚀', true, false),
+      preset6: createSvgAvatar('#E0F2FE', '#0EA5E9', '#1F2937', '🍌', false, true)
+    };
+
+    // 전역 상태
+    let db = null;
+    let isDemoMode = true;
+    let myUid = '';
+    let profiles = [];
+    let highfives = [];
+    let knownProfileIds = new Set();
+    let isInitialLoad = true;
+    let isHostAuthenticated = false;
+
+    let selectedChips = { region: '', school: '', tool: '', hobby: '', keyword: '' };
+    let uploadedAvatarData = null;
+    let selectedPresetId = 'preset1';
+    let webcamStream = null;
+    let roulettePickedIds = [];
+    let rouletteTimer = null;
+
+    // =========================================================
+    // 초기화 & Firebase 연결
+    // =========================================================
+    function initApp() {
+      myUid = localStorage.getItem(STORAGE_KEYS.MY_ID);
+      if (!myUid) {
+        myUid = 'geg_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        localStorage.setItem(STORAGE_KEYS.MY_ID, myUid);
+      }
+
+      renderStep2PromptCards();
+      updateStep3Prompt();
+      renderFormChips();
+      renderPresetButtons();
+      populateGalleryFilters();
+
+      // URL 파라미터 ?mode=host 체크
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'host') {
+        document.getElementById('participant-app').classList.add('hidden');
+        openPinModal();
+      }
+
+      // Firebase 키 유효성 확인
+      if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY") {
+        try {
+          const app = initializeApp(FIREBASE_CONFIG);
+          db = getFirestore(app);
+          isDemoMode = false;
+          startFirestoreListeners();
+        } catch (err) {
+          console.error("Firebase 초기화 실패:", err);
+          enableDemoMode();
+        }
+      } else {
+        enableDemoMode();
+      }
+    }
+
+    function enableDemoMode() {
+      isDemoMode = true;
+      document.getElementById('demo-banner').classList.remove('hidden');
+      const badge = document.getElementById('sync-status-badge');
+      badge.textContent = '● 데모 모드 (로컬)';
+      badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+
+      try {
+        profiles = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFILES) || '[]');
+        highfives = JSON.parse(localStorage.getItem(STORAGE_KEYS.HIGHFIVES) || '[]');
+      } catch {
+        profiles = [];
+        highfives = [];
+      }
+
+      const myProfile = profiles.find(p => p.id === myUid);
+      if (myProfile) prefillMyProfileForm(myProfile);
+      refreshAllViews();
+    }
+
+    function startFirestoreListeners() {
+      // 1. profiles 컬렉션 실시간 구독
+      onSnapshot(
+        collection(db, 'profiles'),
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+          list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+          // 진행자 모드에서 신규 등록 알림 토스트
+          if (!isInitialLoad && isHostAuthenticated) {
+            list.forEach(p => {
+              if (!knownProfileIds.has(p.id)) {
+                showToast(`🎉 [${p.region}] ${p.name} (${p.nickname}) 님이 입장했습니다!`, 'host');
+              }
+            });
+          }
+          knownProfileIds = new Set(list.map(p => p.id));
+          isInitialLoad = false;
+
+          profiles = list;
+          const myProfile = profiles.find(p => p.id === myUid);
+          if (myProfile) prefillMyProfileForm(myProfile);
+          refreshAllViews();
+        },
+        (error) => {
+          console.error("profiles 구독 오류:", error);
+          showToast('실시간 연결에 문제가 발생했습니다. Firestore 보안 규칙을 확인해 주세요.', 'error');
+        }
+      );
+
+      // 2. highfives 컬렉션 실시간 구독
+      onSnapshot(
+        collection(db, 'highfives'),
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+          list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          highfives = list;
+          refreshAllViews();
+        },
+        (error) => {
+          console.error("highfives 구독 오류:", error);
+        }
+      );
+    }
+
+    // =========================================================
+    // 공통 유틸리티
+    // =========================================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function getAvatarHTML(p, extraClass = 'w-full h-full object-cover') {
+      if (p.avatarType === 'upload' && p.avatarData) {
+        return `<img src="${p.avatarData}" alt="${escapeHtml(p.name)}" class="${extraClass}" />`;
+      }
+      const svg = PRESET_AVATARS[p.avatarPresetId] || PRESET_AVATARS.preset1;
+      return `<div class="${extraClass} flex items-center justify-center overflow-hidden">${svg}</div>`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      let colors = 'bg-googleBlue text-white';
+      if (type === 'error') colors = 'bg-rose-600 text-white';
+      else if (type === 'host') colors = 'bg-sky-400 text-slate-950 font-black border-2 border-white shadow-2xl';
+      el.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 animate-pop-in pointer-events-auto`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 3000);
+    }
+
+    function copyText(text, label = '프롬프트') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`📋 ${label}가 복사되었습니다! Gemini에 붙여넣으세요.`);
+      } catch {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================
+    // 참여자 탭 & 스튜디오
+    // =========================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`tab-${tabName}`)?.classList.remove('hidden');
+      document.querySelector(`.tab-btn[data-tab="${tabName}"]`)?.classList.add('active');
+      if (tabName !== 'studio' && webcamStream) stopCamera();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function startCamera() {
+      const video = document.getElementById('webcam-video');
+      const placeholder = document.getElementById('camera-placeholder');
+      const errBox = document.getElementById('camera-error');
+      const captured = document.getElementById('captured-photo');
+      errBox.classList.add('hidden');
+      captured.classList.add('hidden');
+
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
+          audio: false
+        });
+        video.srcObject = webcamStream;
+        placeholder.classList.add('hidden');
+        video.classList.remove('hidden');
+        document.getElementById('btn-snap').classList.remove('hidden');
+        document.getElementById('btn-retake').classList.add('hidden');
+        document.getElementById('btn-download').classList.add('hidden');
+      } catch {
+        placeholder.classList.add('hidden');
+        video.classList.add('hidden');
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function stopCamera() {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(t => t.stop());
+        webcamStream = null;
+      }
+    }
+
+    function takeSnapshot() {
+      const video = document.getElementById('webcam-video');
+      const canvas = document.getElementById('webcam-canvas');
+      const img = document.getElementById('captured-photo');
+      const size = Math.min(video.videoWidth || 480, video.videoHeight || 480);
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(size, 0);
+      ctx.scale(-1, 1);
+      const sx = ((video.videoWidth || size) - size) / 2;
+      const sy = ((video.videoHeight || size) - size) / 2;
+      ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size);
+
+      img.src = canvas.toDataURL('image/png');
+      video.classList.add('hidden');
+      img.classList.remove('hidden');
+      document.getElementById('btn-snap').classList.add('hidden');
+      document.getElementById('btn-retake').classList.remove('hidden');
+      document.getElementById('btn-download').classList.remove('hidden');
+      showToast('📸 촬영 완료! PNG 다운로드 후 Gemini에 올려보세요.');
+    }
+
+    function retakePhoto() {
+      document.getElementById('captured-photo').classList.add('hidden');
+      document.getElementById('webcam-video').classList.remove('hidden');
+      document.getElementById('btn-snap').classList.remove('hidden');
+      document.getElementById('btn-retake').classList.add('hidden');
+      document.getElementById('btn-download').classList.add('hidden');
+    }
+
+    function downloadSnapshot() {
+      const img = document.getElementById('captured-photo');
+      if (!img.src) return;
+      const a = document.createElement('a');
+      a.href = img.src;
+      a.download = 'chungnam-geg-selfie.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('💾 PNG 사진이 저장되었습니다!');
+    }
+
+    function renderStep2PromptCards() {
+      document.getElementById('prompt-cards-container').innerHTML = IMAGE_PROMPT_RECIPES.map(r => `
+        <div class="rounded-2xl p-4 border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-sm transition space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">${r.title}</h4>
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${r.badgeColor}">${r.badge}</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-100">"${r.prompt}"</p>
+          <div class="flex justify-end">
+            <button onclick="copyStep2Prompt('${r.id}')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-googleBlue text-white font-bold text-xs transition flex items-center gap-1.5">
+              <span>📋</span> 프롬프트 복사하기
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function copyStep2Prompt(id) {
+      const recipe = IMAGE_PROMPT_RECIPES.find(r => r.id === id);
+      if (recipe) copyText(recipe.prompt, recipe.title);
+    }
+
+    function getStep3PromptText() {
+      const region = document.getElementById('builder-region')?.value.trim() || '천안 초등';
+      const hobby = document.getElementById('builder-hobby')?.value.trim() || '캠핑, 커피 마니아';
+      const goal = document.getElementById('builder-goal')?.value.trim() || 'AI로 업무 시간 절반 줄이기';
+      return `방금 네가 만들어준 내 캐릭터 이미지의 분위기와 아래 내 정보를 섞어서, 충남 GEG 선생님들과 친해질 수 있는 재치 있는 프로필을 만들어 줘.
+
+- 나의 지역/학교급: [${region}]
+- 나의 취미/특기: [${hobby}]
+- 올해 교실 목표: [${goal}]
+
+[요청사항]
+1. 기억에 확 남는 '부캐 별명' 3개 추천 (8글자 이내, 유쾌하게)
+2. 다른 선생님이 말을 걸고 싶어지는 '한 줄 인사' 3개 추천 (30자 이내)`;
+    }
+
+    function updateStep3Prompt() {
+      const el = document.getElementById('step3-prompt-preview');
+      if (el) el.textContent = getStep3PromptText();
+    }
+
+    function copyStep3Prompt() {
+      copyText(getStep3PromptText(), 'Step 3 부캐 별명 프롬프트');
+    }
+
+    // =========================================================
+    // 부캐 등록 (400x400 JPEG 0.72 자동 압축 + Firestore 저장)
+    // =========================================================
+    function renderFormChips() {
+      const makeChips = (containerId, key, list, fullWidth = false) => {
+        document.getElementById(containerId).innerHTML = list.map(item => `
+          <button type="button" data-key="${key}" data-val="${item}" onclick="selectChip('${key}', '${item}', this)"
+                  class="chip-btn ${fullWidth ? 'w-full text-left' : ''} px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-700 transition">
+            ${item}
+          </button>
+        `).join('');
+      };
+      makeChips('chips-region', 'region', REGIONS);
+      makeChips('chips-school', 'school', SCHOOLS);
+      makeChips('chips-tool', 'tool', TOOLS);
+      makeChips('chips-hobby', 'hobby', HOBBIES, true);
+      makeChips('chips-keyword', 'keyword', KEYWORDS, true);
+    }
+
+    function selectChip(key, val, btnEl) {
+      selectedChips[key] = val;
+      document.querySelectorAll(`.chip-btn[data-key="${key}"]`).forEach(b => b.classList.remove('selected'));
+      if (btnEl) btnEl.classList.add('selected');
+      else document.querySelector(`.chip-btn[data-key="${key}"][data-val="${val}"]`)?.classList.add('selected');
+    }
+
+    function renderPresetButtons() {
+      const container = document.getElementById('preset-avatar-list');
+      container.innerHTML = Object.keys(PRESET_AVATARS).map(id => `
+        <button type="button" onclick="selectPresetAvatar('${id}')" id="preset-btn-${id}"
+                class="w-full aspect-square rounded-xl overflow-hidden border-2 border-slate-200 hover:border-googleBlue transition p-0.5 bg-white">
+          ${PRESET_AVATARS[id]}
+        </button>
+      `).join('');
+      selectPresetAvatar('preset1');
+    }
+
+    function selectPresetAvatar(id) {
+      selectedPresetId = id;
+      uploadedAvatarData = null;
+      document.querySelectorAll('#preset-avatar-list button').forEach(b => b.classList.remove('border-googleBlue', 'ring-2', 'ring-blue-200'));
+      document.getElementById(`preset-btn-${id}`)?.classList.add('border-googleBlue', 'ring-2', 'ring-blue-200');
+      document.getElementById('avatar-preview-container').innerHTML = `<div class="w-full h-full rounded-2xl overflow-hidden">${PRESET_AVATARS[id]}</div>`;
+    }
+
+    const dropZone = document.getElementById('drop-zone');
+    if (dropZone) {
+      dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('bg-blue-100'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-blue-100'));
+      dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('bg-blue-100');
+        if (e.dataTransfer.files?.[0]) processUploadedImage(e.dataTransfer.files[0]);
+      });
+    }
+
+    function handleImageUpload(e) {
+      if (e.target.files?.[0]) processUploadedImage(e.target.files[0]);
+    }
+
+    function processUploadedImage(file) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 400;
+          let w = img.width, h = img.height;
+          if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else if (h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+          // Firestore 문서 용량 최적화를 위해 JPEG 0.72 압축 (보통 25~55KB)
+          uploadedAvatarData = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('avatar-preview-container').innerHTML =
+            `<img src="${uploadedAvatarData}" class="w-full h-full object-cover rounded-2xl" alt="업로드된 캐릭터" />`;
+          document.querySelectorAll('#preset-avatar-list button').forEach(b => b.classList.remove('border-googleBlue', 'ring-2', 'ring-blue-200'));
+          showToast('🖼️ 나노바나나 캐릭터가 최적 용량으로 압축되었습니다!');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function prefillMyProfileForm(p) {
+      document.getElementById('edit-mode-badge').classList.remove('hidden');
+      document.getElementById('btn-submit-profile').innerHTML = `<span>💾</span> 내 부캐 정보 수정하기`;
+      document.getElementById('input-name').value = p.name || '';
+      document.getElementById('input-nickname').value = p.nickname || '';
+      document.getElementById('input-bio').value = p.bio || '';
+      ['region', 'school', 'tool', 'hobby', 'keyword'].forEach(k => { if (p[k]) selectChip(k, p[k]); });
+      if (p.avatarType === 'upload' && p.avatarData) {
+        uploadedAvatarData = p.avatarData;
+        document.getElementById('avatar-preview-container').innerHTML = `<img src="${p.avatarData}" class="w-full h-full object-cover rounded-2xl" />`;
+      } else if (p.avatarPresetId) {
+        selectPresetAvatar(p.avatarPresetId);
+      }
+    }
+
+    async function handleProfileSubmit(e) {
+      e.preventDefault();
+      const missing = Object.entries(selectedChips).filter(([_, v]) => !v);
+      if (missing.length > 0) {
+        showToast('매칭용 5가지 키워드를 모두 선택해 주세요!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-submit-profile');
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+
+      const existing = profiles.find(p => p.id === myUid);
+      const profileData = {
+        name: document.getElementById('input-name').value.trim(),
+        nickname: document.getElementById('input-nickname').value.trim(),
+        bio: document.getElementById('input-bio').value.trim(),
+        region: selectedChips.region,
+        school: selectedChips.school,
+        tool: selectedChips.tool,
+        hobby: selectedChips.hobby,
+        keyword: selectedChips.keyword,
+        avatarType: uploadedAvatarData ? 'upload' : 'preset',
+        avatarData: uploadedAvatarData || null,
+        avatarPresetId: selectedPresetId,
+        reactions: existing?.reactions || { fire: 0, laugh: 0, heart: 0 },
+        createdAt: existing?.createdAt || Date.now(),
+        updatedAt: Date.now()
+      };
+
+      try {
+        if (!isDemoMode && db) {
+          await setDoc(doc(db, 'profiles', myUid), profileData, { merge: true });
+        } else {
+          const idx = profiles.findIndex(p => p.id === myUid);
+          if (idx >= 0) profiles[idx] = { id: myUid, ...profileData };
+          else profiles.unshift({ id: myUid, ...profileData });
+          localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(profiles));
+          prefillMyProfileForm({ id: myUid, ...profileData });
+          refreshAllViews();
+        }
+        showToast('🎉 부캐 등록 완료! 소울메이트를 찾았어요!');
+        switchTab('match');
+      } catch (err) {
+        console.error(err);
+        showToast('저장에 실패했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>💾</span> 내 부캐 정보 수정하기`;
+      }
+    }
+
+    // =========================================================
+    // 매칭 알고리즘 & 디지털 하이파이브
+    // =========================================================
+    function calculateMatch(p1, p2) {
+      const fields = [
+        { key: 'region', label: '📍 지역' },
+        { key: 'school', label: '🏫 학교급' },
+        { key: 'tool', label: '🛠️ 최애 도구' },
+        { key: 'hobby', label: '🔋 주말 힐링' },
+        { key: 'keyword', label: '🎯 교실 키워드' }
+      ];
+      let shared = [], diff = [];
+      fields.forEach(f => {
+        if (p1[f.key] && p1[f.key] === p2[f.key]) shared.push({ ...f, val: p2[f.key] });
+        else diff.push({ ...f, val: p2[f.key] });
+      });
+      return { score: shared.length * 20, shared, diff };
+    }
+
+    function renderMatchTab() {
+      const myProfile = profiles.find(p => p.id === myUid);
+      const unreg = document.getElementById('match-unregistered');
+      const waiting = document.getElementById('match-waiting');
+      const dash = document.getElementById('match-dashboard');
+
+      if (!myProfile) {
+        unreg.classList.remove('hidden');
+        waiting.classList.add('hidden');
+        dash.classList.add('hidden');
+        return;
+      }
+
+      const others = profiles.filter(p => p.id !== myUid);
+      if (others.length === 0) {
+        unreg.classList.add('hidden');
+        waiting.classList.remove('hidden');
+        dash.classList.add('hidden');
+        return;
+      }
+
+      unreg.classList.add('hidden');
+      waiting.classList.add('hidden');
+      dash.classList.remove('hidden');
+
+      const scored = others.map(o => ({ profile: o, ...calculateMatch(myProfile, o) }));
+      const best = [...scored].sort((a, b) => b.score - a.score)[0];
+      const opposite = [...scored].sort((a, b) => a.score - b.score)[0];
+
+      document.getElementById('soulmate-score').textContent = `${Math.max(best.score, 20)}% 일치`;
+      document.getElementById('soulmate-card-body').innerHTML = buildMatchProfileHTML(best.profile, best.shared, 'soulmate');
+      document.getElementById('soulmate-hifive').innerHTML = buildHiFiveWidget(best.profile, 'soulmate');
+
+      document.getElementById('opposite-card-body').innerHTML = buildMatchProfileHTML(opposite.profile, opposite.diff, 'opposite');
+      document.getElementById('opposite-hifive').innerHTML = buildHiFiveWidget(opposite.profile, 'opposite');
+
+      const myMsgs = highfives.filter(g => g.fromId === myUid || g.toId === myUid);
+      const receivedCount = highfives.filter(g => g.toId === myUid).length;
+      document.getElementById('inbox-count').textContent = myMsgs.length;
+
+      const badge = document.getElementById('unread-badge');
+      if (receivedCount > 0) {
+        badge.textContent = receivedCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const inboxEl = document.getElementById('inbox-list');
+      if (myMsgs.length === 0) {
+        inboxEl.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400">위 카드에서 소울메이트 선생님께 첫 하이파이브를 보내보세요! 👋</div>`;
+      } else {
+        inboxEl.innerHTML = myMsgs.map(g => {
+          const isReceived = g.toId === myUid;
+          return `
+            <div class="p-4 rounded-2xl ${isReceived ? 'bg-blue-50/70 border-blue-200' : 'bg-slate-50 border-slate-100'} border space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold ${isReceived ? 'text-googleBlue' : 'text-slate-600'}">
+                  ${isReceived ? `💌 From. ${escapeHtml(g.fromName)}` : `👋 To. ${escapeHtml(g.toName)}`}
+                </span>
+                <span class="text-[10px] text-slate-400">${isReceived ? '받은 인사' : '보낸 인사'}</span>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">"${escapeHtml(g.message)}"</p>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function buildMatchProfileHTML(p, highlightTags, mode) {
+      const tagClass = mode === 'soulmate'
+        ? 'bg-rose-100 text-rose-700 border-rose-200'
+        : 'bg-indigo-100 text-indigo-700 border-indigo-200';
+      const tagTitle = mode === 'soulmate' ? '✨ 통하는 공통 키워드' : '🌌 나랑 다른 반전 매력';
+
+      return `
+        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-white shadow-md shrink-0 bg-white">
+            ${getAvatarHTML(p)}
+          </div>
+          <div class="text-center sm:text-left flex-1">
+            <p class="text-xs font-bold text-slate-500">${escapeHtml(p.region)} · ${escapeHtml(p.school)}</p>
+            <h4 class="text-xl font-black text-slate-900">${escapeHtml(p.name)}</h4>
+            <p class="text-sm font-extrabold text-googleBlue mb-2">"${escapeHtml(p.nickname)}"</p>
+            <p class="text-xs text-slate-600 bg-white/80 p-2.5 rounded-xl border border-slate-100">${escapeHtml(p.bio)}</p>
+          </div>
+        </div>
+        <div class="mt-4">
+          <p class="text-[11px] font-bold text-slate-500 mb-1.5">${tagTitle}</p>
+          <div class="flex flex-wrap gap-1.5">
+            ${highlightTags.slice(0, 4).map(t => `<span class="text-xs font-bold px-2.5 py-1 rounded-lg border ${tagClass}">${t.label}: ${escapeHtml(t.val)}</span>`).join('') || `<span class="text-xs text-slate-400">대화로 새로운 공통점을 찾아보세요!</span>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function buildHiFiveWidget(targetProfile, prefix) {
+      const quickChips = ['저도 그 도구 좋아해요!', '캐릭터 너무 금손이세요!', '쉬는 시간에 인사해요!'];
+      return `
+        <p class="text-xs font-bold text-slate-600 mb-2">💬 디지털 하이파이브 보내기</p>
+        <div class="flex flex-wrap gap-1.5 mb-2.5">
+          ${quickChips.map(m => `
+            <button onclick="sendGreeting('${targetProfile.id}', '${escapeHtml(targetProfile.name)}', '${m}')"
+                    class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 text-slate-700 border border-slate-200 transition">
+              ${m}
+            </button>
+          `).join('')}
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="hifive-input-${prefix}" maxlength="60" placeholder="직접 한 줄 인사말을 입력해 보세요..."
+                 class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs bg-white outline-none focus:border-googleBlue" />
+          <button onclick="sendCustomGreeting('${targetProfile.id}', '${escapeHtml(targetProfile.name)}', 'hifive-input-${prefix}')"
+                  class="px-4 py-2 rounded-xl bg-googleBlue hover:bg-blue-600 text-white text-xs font-bold transition shrink-0">
+            전송
+          </button>
+        </div>
+      `;
+    }
+
+    function sendCustomGreeting(toId, toName, inputId) {
+      const input = document.getElementById(inputId);
+      if (!input || !input.value.trim()) {
+        showToast('인사말을 입력해 주세요!', 'error');
+        return;
+      }
+      sendGreeting(toId, toName, input.value.trim());
+      input.value = '';
+    }
+
+    async function sendGreeting(toId, toName, message) {
+      const myProfile = profiles.find(p => p.id === myUid);
+      if (!myProfile) {
+        showToast('먼저 내 부캐를 등록해야 인사를 보낼 수 있어요!', 'error');
+        switchTab('register');
+        return;
+      }
+
+      const payload = {
+        fromId: myUid,
+        fromName: myProfile.name,
+        toId,
+        toName,
+        message,
+        createdAt: Date.now()
+      };
+
+      try {
+        if (!isDemoMode && db) {
+          await addDoc(collection(db, 'highfives'), payload);
+        } else {
+          highfives.unshift({ id: 'hf_' + Date.now(), ...payload });
+          localStorage.setItem(STORAGE_KEYS.HIGHFIVES, JSON.stringify(highfives));
+          refreshAllViews();
+        }
+        showToast(`👋 ${toName}께 디지털 하이파이브를 보냈습니다!`);
+      } catch (err) {
+        console.error(err);
+        showToast('전송에 실패했습니다.', 'error');
+      }
+    }
+
+    // =========================================================
+    // 충남 GEG 도감 & 실시간 리액션
+    // =========================================================
+    function populateGalleryFilters() {
+      const rSel = document.getElementById('filter-region');
+      REGIONS.forEach(r => rSel.innerHTML += `<option value="${r}">${r}</option>`);
+      const sSel = document.getElementById('filter-school');
+      SCHOOLS.forEach(s => sSel.innerHTML += `<option value="${s}">${s}</option>`);
+    }
+
+    function renderGallery() {
+      const q = (document.getElementById('gallery-search')?.value || '').trim().toLowerCase();
+      const rF = document.getElementById('filter-region')?.value || '';
+      const sF = document.getElementById('filter-school')?.value || '';
+
+      const filtered = profiles.filter(p => {
+        const matchQ = !q || (p.name || '').toLowerCase().includes(q) || (p.nickname || '').toLowerCase().includes(q);
+        const matchR = !rF || p.region === rF;
+        const matchS = !sF || p.school === sF;
+        return matchQ && matchR && matchS;
+      });
+
+      const grid = document.getElementById('gallery-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-14 text-slate-400 font-semibold">아직 등록된 선생님이 없거나 조건에 맞는 결과가 없습니다.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const r = p.reactions || { fire: 0, laugh: 0, heart: 0 };
+        const isMe = p.id === myUid;
+        return `
+          <div class="trading-card bg-white rounded-3xl border ${isMe ? 'border-googleBlue ring-2 ring-blue-100' : 'border-slate-200/80'} overflow-hidden shadow-sm flex flex-col">
+            <div onclick="openDetailModal('${p.id}')" class="cursor-pointer relative aspect-[4/3] bg-slate-50 overflow-hidden">
+              ${getAvatarHTML(p)}
+              <div class="absolute top-3 left-3 flex gap-1.5">
+                <span class="px-2.5 py-1 rounded-xl bg-white/90 backdrop-blur text-[11px] font-extrabold text-slate-800 shadow-sm">${escapeHtml(p.region)}</span>
+                <span class="px-2.5 py-1 rounded-xl bg-googleBlue/90 backdrop-blur text-[11px] font-extrabold text-white shadow-sm">${escapeHtml(p.school)}</span>
+              </div>
+              ${isMe ? `<span class="absolute top-3 right-3 px-2 py-0.5 rounded-lg bg-googleYellow text-slate-900 text-[10px] font-black shadow">ME</span>` : ''}
+            </div>
+            <div onclick="openDetailModal('${p.id}')" class="cursor-pointer p-4 flex-1 flex flex-col">
+              <p class="text-xs font-extrabold text-googleBlue">${escapeHtml(p.nickname)}</p>
+              <h4 class="text-base font-black text-slate-900 mt-0.5">${escapeHtml(p.name)}</h4>
+              <p class="text-xs text-slate-600 mt-1.5 line-clamp-2 flex-1">${escapeHtml(p.bio)}</p>
+              <div class="flex flex-wrap gap-1 mt-3">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">#${escapeHtml(p.tool)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHtml(p.hobby)}</span>
+              </div>
+            </div>
+            <div class="px-3 pb-3 pt-1 grid grid-cols-3 gap-1.5 border-t border-slate-50">
+              <button onclick="addReaction('${p.id}', 'fire')" class="py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition flex items-center justify-center gap-1">🔥 <span>${r.fire || 0}</span></button>
+              <button onclick="addReaction('${p.id}', 'laugh')" class="py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold transition flex items-center justify-center gap-1">😂 <span>${r.laugh || 0}</span></button>
+              <button onclick="addReaction('${p.id}', 'heart')" class="py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold transition flex items-center justify-center gap-1">❤️ <span>${r.heart || 0}</span></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function addReaction(profileId, type) {
+      if (!isDemoMode && db) {
+        try {
+          await updateDoc(doc(db, 'profiles', profileId), {
+            [`reactions.${type}`]: increment(1)
+          });
+        } catch (err) {
+          console.error(err);
+        }
+      } else {
+        const p = profiles.find(item => item.id === profileId);
+        if (!p) return;
+        p.reactions = p.reactions || { fire: 0, laugh: 0, heart: 0 };
+        p.reactions[type] = (p.reactions[type] || 0) + 1;
+        localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(profiles));
+        refreshAllViews();
+      }
+    }
+
+    function openDetailModal(profileId) {
+      const p = profiles.find(item => item.id === profileId);
+      if (!p) return;
+      const r = p.reactions || { fire: 0, laugh: 0, heart: 0 };
+      document.getElementById('detail-modal-content').innerHTML = `
+        <div class="relative aspect-square max-h-[260px] w-full bg-slate-100 overflow-hidden">
+          ${getAvatarHTML(p)}
+          <button onclick="closeDetailModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-slate-800 font-bold shadow">✕</button>
+        </div>
+        <div class="p-6 space-y-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-googleBlue text-xs font-extrabold">${escapeHtml(p.region)} · ${escapeHtml(p.school)}</span>
+              <span class="text-xs font-extrabold text-amber-600">${escapeHtml(p.nickname)}</span>
+            </div>
+            <h3 class="text-2xl font-black text-slate-900">${escapeHtml(p.name)}</h3>
+            <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">${escapeHtml(p.bio)}</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">🛠️ ${escapeHtml(p.tool)}</span>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">${escapeHtml(p.hobby)}</span>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">${escapeHtml(p.keyword)}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="addReaction('${p.id}', 'fire'); setTimeout(()=>openDetailModal('${p.id}'), 150)" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold">🔥 금손 (${r.fire || 0})</button>
+            <button onclick="addReaction('${p.id}', 'laugh'); setTimeout(()=>openDetailModal('${p.id}'), 150)" class="py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold">😂 빵터짐 (${r.laugh || 0})</button>
+            <button onclick="addReaction('${p.id}', 'heart'); setTimeout(()=>openDetailModal('${p.id}'), 150)" class="py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold">❤️ 반가워요 (${r.heart || 0})</button>
+          </div>
+          <div class="pt-3 border-t border-slate-100">
+            ${buildHiFiveWidget(p, 'modal')}
+          </div>
+        </div>
+      `;
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    // =========================================================
+    // 진행자 전용 모드 (?mode=host + PIN 0419)
+    // =========================================================
+    function openPinModal() {
+      document.getElementById('pin-input').value = '';
+      document.getElementById('pin-error').classList.add('hidden');
+      document.getElementById('pin-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pin-input').focus(), 100);
+    }
+
+    function verifyHostPin(e) {
+      e.preventDefault();
+      const val = document.getElementById('pin-input').value.trim();
+      if (val === HOST_PIN) {
+        isHostAuthenticated = true;
+        document.getElementById('pin-modal').classList.add('hidden');
+        document.getElementById('host-dashboard').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        renderHostDashboard();
+        showToast('🖥️ 진행자 전용 프로젝터 모드가 활성화되었습니다.', 'host');
+      } else {
+        document.getElementById('pin-error').classList.remove('hidden');
+        document.getElementById('pin-input').value = '';
+        document.getElementById('pin-input').focus();
+      }
+    }
+
+    function switchHostView(viewName) {
+      document.querySelectorAll('.host-view-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.host-tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`host-view-${viewName}`)?.classList.remove('hidden');
+      document.querySelector(`.host-tab-btn[data-host-view="${viewName}"]`)?.classList.add('active');
+    }
+
+    function renderHostDashboard() {
+      document.getElementById('host-total-badge').textContent = profiles.length;
+      document.getElementById('host-stat-users').textContent = profiles.length;
+      document.getElementById('host-stat-greetings').textContent = highfives.length;
+      const totalReactions = profiles.reduce((acc, p) => acc + (p.reactions?.fire || 0) + (p.reactions?.laugh || 0) + (p.reactions?.heart || 0), 0);
+      document.getElementById('host-stat-reactions').textContent = totalReactions;
+
+      // 뷰 1: 20인 전체 아바타 월 (4x5 그리드)
+      const wallGrid = document.getElementById('host-wall-grid');
+      if (profiles.length === 0) {
+        wallGrid.innerHTML = `<div class="col-span-full flex flex-col items-center justify-center py-20 text-slate-500 space-y-3"><div class="text-5xl">🍌</div><p class="text-lg font-bold">선생님들의 부캐 등록을 기다리고 있습니다...</p></div>`;
+      } else {
+        wallGrid.innerHTML = profiles.map(p => `
+          <div onclick="openDetailModal('${p.id}')" class="cursor-pointer bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-sky-400/60 rounded-2xl p-2.5 flex flex-col items-center text-center transition group shadow-md animate-pop-in">
+            <div class="w-full aspect-square max-w-[140px] rounded-xl overflow-hidden border-2 border-slate-700 group-hover:border-sky-400 transition bg-slate-800">
+              ${getAvatarHTML(p)}
+            </div>
+            <p class="text-sm font-black text-white mt-2 truncate w-full">${escapeHtml(p.name)}</p>
+            <p class="text-[11px] font-bold text-sky-400 truncate w-full">${escapeHtml(p.nickname)}</p>
+            <span class="mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(p.region)} · ${escapeHtml(p.school)}</span>
+          </div>
+        `).join('');
+      }
+
+      // 뷰 2: 베스트 소울메이트 콤비
+      let bestPair = null, maxScore = -1;
+      for (let i = 0; i < profiles.length; i++) {
+        for (let j = i + 1; j < profiles.length; j++) {
+          const res = calculateMatch(profiles[i], profiles[j]);
+          if (res.score > maxScore) { maxScore = res.score; bestPair = { p1: profiles[i], p2: profiles[j], ...res }; }
+        }
+      }
+      const coupleEl = document.getElementById('host-award-couple');
+      if (bestPair) {
+        coupleEl.innerHTML = `
+          <div class="w-full flex flex-col items-center gap-4">
+            <div class="flex items-center justify-center gap-5 sm:gap-8 w-full">
+              <div class="text-center">
+                <div class="w-24 h-24 rounded-2xl overflow-hidden border-2 border-rose-400 mx-auto shadow-lg">${getAvatarHTML(bestPair.p1)}</div>
+                <p class="font-black text-white text-base mt-2">${escapeHtml(bestPair.p1.name)}</p>
+                <p class="text-xs font-bold text-slate-400">${escapeHtml(bestPair.p1.region)} · ${escapeHtml(bestPair.p1.school)}</p>
+              </div>
+              <div class="text-center">
+                <div class="text-3xl font-black text-rose-400">${bestPair.score}%</div>
+                <div class="text-xs font-extrabold text-rose-300 mt-0.5">💘 평행이론</div>
+              </div>
+              <div class="text-center">
+                <div class="w-24 h-24 rounded-2xl overflow-hidden border-2 border-rose-400 mx-auto shadow-lg">${getAvatarHTML(bestPair.p2)}</div>
+                <p class="font-black text-white text-base mt-2">${escapeHtml(bestPair.p2.name)}</p>
+                <p class="text-xs font-bold text-slate-400">${escapeHtml(bestPair.p2.region)} · ${escapeHtml(bestPair.p2.school)}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-1.5">
+              ${bestPair.shared.map(s => `<span class="text-xs font-bold px-3 py-1 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/30">${s.label}: ${escapeHtml(s.val)}</span>`).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        coupleEl.innerHTML = `<p class="text-sm text-slate-500">2명 이상 등록되면 베스트 콤비가 자동 추출됩니다.</p>`;
+      }
+
+      // 뷰 2: 금손 TOP 3
+      const topFire = [...profiles].sort((a, b) => (b.reactions?.fire || 0) - (a.reactions?.fire || 0)).slice(0, 3);
+      const medals = ['🥇', '🥈', '🥉'];
+      document.getElementById('host-award-fire').innerHTML = topFire.length === 0
+        ? `<p class="text-sm text-slate-500 text-center py-8">아직 등록된 선생님이 없습니다.</p>`
+        : topFire.map((p, idx) => `
+          <div onclick="openDetailModal('${p.id}')" class="cursor-pointer flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 transition">
+            <span class="text-2xl">${medals[idx]}</span>
+            <div class="w-12 h-12 rounded-xl overflow-hidden border border-slate-600 shrink-0">${getAvatarHTML(p)}</div>
+            <div class="flex-1 min-w-0">
+              <p class="font-black text-white text-sm truncate">${escapeHtml(p.name)} <span class="text-xs font-bold text-sky-400">(${escapeHtml(p.nickname)})</span></p>
+              <p class="text-xs text-slate-400">${escapeHtml(p.region)} · ${escapeHtml(p.school)}</p>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-300 font-black text-sm border border-amber-500/30">🔥 ${p.reactions?.fire || 0}</span>
+          </div>
+        `).join('');
+
+      renderHostBarChart('host-chart-regions', countByField(profiles, 'region'), 'bg-sky-400');
+      renderHostBarChart('host-chart-tools', countByField(profiles, 'tool'), 'bg-emerald-400');
+      updateRouletteUI();
+    }
+
+    function countByField(list, key) {
+      const counts = {};
+      list.forEach(item => { if (item[key]) counts[item[key]] = (counts[item[key]] || 0) + 1; });
+      return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    }
+
+    function renderHostBarChart(containerId, entries, barColor) {
+      const el = document.getElementById(containerId);
+      if (entries.length === 0) {
+        el.innerHTML = `<p class="text-xs text-slate-500">데이터가 없습니다.</p>`;
+        return;
+      }
+      const maxVal = entries[0][1] || 1;
+      el.innerHTML = entries.map(([label, count]) => `
+        <div class="flex items-center gap-3">
+          <span class="w-24 text-xs font-bold text-slate-300 truncate">${escapeHtml(label)}</span>
+          <div class="flex-1 h-5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.round((count / maxVal) * 100)}%"></div>
+          </div>
+          <span class="w-9 text-right text-xs font-black text-white">${count}명</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================
+    // 진행자 룰렛 (비중복 추첨)
+    // =========================================================
+    function updateRouletteUI() {
+      const remaining = profiles.filter(p => !roulettePickedIds.includes(p.id));
+      document.getElementById('roulette-remaining-count').textContent = remaining.length;
+
+      const box = document.getElementById('roulette-picked-box');
+      const list = document.getElementById('roulette-picked-list');
+      if (roulettePickedIds.length > 0) {
+        box.classList.remove('hidden');
+        list.innerHTML = roulettePickedIds.map(id => {
+          const p = profiles.find(item => item.id === id);
+          return p ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(p.name)}</span>` : '';
+        }).join('');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function spinHostRoulette() {
+      const remaining = profiles.filter(p => !roulettePickedIds.includes(p.id));
+      if (remaining.length === 0) {
+        showToast('추첨할 선생님이 없습니다! 등록을 기다리거나 추첨 기록을 초기화해 주세요.', 'error');
+        return;
+      }
+      if (rouletteTimer) clearInterval(rouletteTimer);
+      const stage = document.getElementById('host-roulette-stage');
+      const btn = document.getElementById('btn-host-spin');
+      btn.disabled = true;
+      btn.textContent = '두구두구 추첨 중... 🥁';
+
+      let ticks = 0;
+      rouletteTimer = setInterval(() => {
+        const temp = remaining[Math.floor(Math.random() * remaining.length)];
+        stage.innerHTML = `
+          <div class="w-32 h-32 rounded-3xl overflow-hidden border-4 border-sky-400/60 mx-auto shadow-lg">${getAvatarHTML(temp)}</div>
+          <h3 class="text-2xl font-black text-white mt-4">${escapeHtml(temp.name)}</h3>
+          <p class="text-sm font-bold text-sky-400">${escapeHtml(temp.nickname)}</p>
+        `;
+        ticks++;
+        if (ticks >= 18) {
+          clearInterval(rouletteTimer);
+          const winner = remaining[Math.floor(Math.random() * remaining.length)];
+          roulettePickedIds.push(winner.id);
+          updateRouletteUI();
+
+          stage.innerHTML = `
+            <div class="animate-pop-in space-y-2">
+              <div class="w-40 h-40 rounded-3xl overflow-hidden border-4 border-amber-400 mx-auto shadow-2xl">${getAvatarHTML(winner)}</div>
+              <div class="inline-block mt-3 px-3.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-extrabold">
+                ${escapeHtml(winner.region)} · ${escapeHtml(winner.school)}
+              </div>
+              <h3 class="text-3xl sm:text-4xl font-black text-white">${escapeHtml(winner.name)} 🎉</h3>
+              <p class="text-lg font-extrabold text-amber-400">"${escapeHtml(winner.nickname)}"</p>
+              <p class="text-sm text-slate-300 bg-slate-800/80 p-4 rounded-2xl border border-slate-700 max-w-md mx-auto">
+                ${escapeHtml(winner.bio)}
+              </p>
+              <p class="text-xs font-bold text-emerald-400 pt-2">🎤 자리에서 손 흔들어 주시고 30초 미니 인터뷰 부탁드려요!</p>
+            </div>
+          `;
+          btn.disabled = false;
+          btn.textContent = '🎲 다음 선생님 추첨하기';
+        }
+      }, 75);
+    }
+
+    function resetRoulettePool() {
+      roulettePickedIds = [];
+      updateRouletteUI();
+      document.getElementById('host-roulette-stage').innerHTML = `
+        <div class="text-6xl mb-4 animate-float">🎯</div>
+        <h3 class="text-2xl font-black text-white">추첨 기록이 초기화되었습니다!</h3>
+        <p class="text-sm text-slate-400 mt-2">버튼을 눌러 다시 스포트라이트 추첨을 시작하세요.</p>
+      `;
+      showToast('🔄 룰렛 추첨 기록이 초기화되었습니다.');
+    }
+
+    // =========================================================
+    // 관리자 도구: CSV(엑셀) 다운로드 & 전체 데이터 초기화
+    // =========================================================
+    function downloadCSV() {
+      if (profiles.length === 0) {
+        showToast('다운로드할 데이터가 없습니다.', 'error');
+        return;
+      }
+      const headers = ['이름', '부캐별명', '소속시군', '학교급', '최애구글도구', '주말충전방식', '올해교실키워드', '한줄인사', '금손(🔥)', '빵터짐(😂)', '반가워요(❤️)'];
+      const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = profiles.map(p => [
+        p.name, p.nickname, p.region, p.school, p.tool, p.hobby, p.keyword, p.bio,
+        p.reactions?.fire || 0, p.reactions?.laugh || 0, p.reactions?.heart || 0
+      ].map(csvEscape).join(','));
+
+      // UTF-8 BOM(\uFEFF) 포함하여 엑셀 한글 깨짐 완벽 방지
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `충남GEG_부캐도감_${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('📥 CSV 파일이 다운로드되었습니다!');
+    }
+
+    function openResetModal() {
+      document.getElementById('reset-confirm-input').value = '';
+      document.getElementById('reset-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('reset-confirm-input').focus(), 100);
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+
+    async function executeFullReset() {
+      const val = document.getElementById('reset-confirm-input').value.trim();
+      if (val !== '초기화') {
+        showToast('입력창에 정확히 "초기화"라고 입력해 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-execute-reset');
+      btn.disabled = true;
+      btn.textContent = '삭제 중...';
+
+      try {
+        if (!isDemoMode && db) {
+          const pSnap = await getDocs(collection(db, 'profiles'));
+          const hSnap = await getDocs(collection(db, 'highfives'));
+          const deletions = [];
+          pSnap.forEach(d => deletions.push(deleteDoc(d.ref)));
+          hSnap.forEach(d => deletions.push(deleteDoc(d.ref)));
+          await Promise.all(deletions);
+        } else {
+          profiles = [];
+          highfives = [];
+          localStorage.removeItem(STORAGE_KEYS.PROFILES);
+          localStorage.removeItem(STORAGE_KEYS.HIGHFIVES);
+          refreshAllViews();
+        }
+        roulettePickedIds = [];
+        closeResetModal();
+        showToast('🗑️ 모든 테스트 데이터가 깔끔하게 초기화되었습니다!', 'host');
+      } catch (err) {
+        console.error(err);
+        showToast('초기화 중 오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '영구 삭제 실행';
+      }
+    }
+
+    function refreshAllViews() {
+      document.getElementById('nav-count').textContent = profiles.length;
+      renderMatchTab();
+      renderGallery();
+      if (isHostAuthenticated) renderHostDashboard();
+    }
+
+    // 인라인 이벤트 핸들러용 전역 바인딩 (ES Module 환경 필수)
+    Object.assign(window, {
+      switchTab, startCamera, takeSnapshot, retakePhoto, downloadSnapshot,
+      copyStep2Prompt, updateStep3Prompt, copyStep3Prompt,
+      selectChip, selectPresetAvatar, handleImageUpload, handleProfileSubmit,
+      sendGreeting, sendCustomGreeting, renderGallery, addReaction,
+      openDetailModal, closeDetailModal, verifyHostPin, switchHostView,
+      spinHostRoulette, resetRoulettePool, downloadCSV,
+      openResetModal, closeResetModal, executeFullReset
+    });
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
