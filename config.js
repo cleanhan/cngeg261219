@@ -1,5 +1,5 @@
 // Firebase 설정 (Firebase 콘솔 > 프로젝트 설정 > 내 앱에서 복사한 값 입력)
-const firebaseConfig = {
+export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBYB5qZaiCX6b4yv3qSpucyqmIany187V0",
   authDomain: "chungnam-geg-2026.firebaseapp.com",
   projectId: "chungnam-geg-2026",
