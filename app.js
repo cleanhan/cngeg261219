@@ -9,6 +9,20 @@ import { FIREBASE_CONFIG, HOST_PIN, REGIONS, LEVELS, TOOLS, WEEKENDS, KEYWORDS }
 const app = initializeApp(FIREBASE_CONFIG);
 const db = getFirestore(app);
 
+// 프리셋 캐릭터 6종 (오프라인/크롬북에서도 100% 즉시 표시되는 SVG)
+const makePresetSvg = (bg, emoji, label) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="32" fill="${bg}"/><text x="100" y="118" font-size="84" text-anchor="middle">${emoji}</text></svg>`;
+  return { label, src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) };
+};
+const PRESET_AVATARS = [
+  makePresetSvg("#FEF3C7", "🍌", "바나나쌤"),
+  makePresetSvg("#DBEAFE", "🤖", "AI마법사"),
+  makePresetSvg("#FCE7F3", "🦊", "센스여우"),
+  makePresetSvg("#DCFCE7", "🦉", "지혜부엉"),
+  makePresetSvg("#EDE9FE", "🚀", "에듀로켓"),
+  makePresetSvg("#FFEDD5", "☕", "커피수혈")
+];
+
 let profiles = [];
 let messages = [];
 let myId = localStorage.getItem("geg_my_id") || "";
@@ -23,7 +37,7 @@ const toast = (msg) => {
   const el = $("toast");
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2200);
+  setTimeout(() => el.classList.remove("show"), 2500);
 };
 
 // 모드 분기 (?mode=host)
@@ -36,28 +50,48 @@ if (isHost) {
   initClientMode();
 }
 
-// 실시간 Firestore 구독
-onSnapshot(collection(db, "profiles"), (snap) => {
-  profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  if ($("connection-status")) {
-    $("connection-status").textContent = "🟢 실시간 연결됨";
-    $("connection-status").classList.add("live");
+function setConnectionStatus(ok, text) {
+  const el = isHost ? $("host-connection-status") : $("connection-status");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove("live", "error");
+  el.classList.add(ok ? "live" : "error");
+}
+
+// 실시간 Firestore 구독 (에러 콜백 포함)
+onSnapshot(
+  collection(db, "profiles"),
+  (snap) => {
+    profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    setConnectionStatus(true, `🟢 실시간 연결됨 (${profiles.length}명)`);
+    if ($("host-error-banner")) $("host-error-banner").style.display = "none";
+    if ($("total-count")) $("total-count").textContent = profiles.length;
+    if ($("host-count")) $("host-count").textContent = profiles.length;
+
+    if (isHost) renderHostViews();
+    else { renderGallery(); renderMatches(); }
+  },
+  (err) => {
+    console.error("Firestore profiles 구독 오류:", err);
+    setConnectionStatus(false, "🔴 연결 오류");
+    if ($("host-error-banner")) {
+      $("host-error-banner").style.display = "block";
+      $("host-error-banner").textContent = `⚠️ Firebase 데이터 불러오기 실패: ${err.message} (Firestore 규칙 또는 API 키 도메인 제한을 확인해 주세요)`;
+    }
   }
-  if ($("total-count")) $("total-count").textContent = profiles.length;
-  if ($("host-count")) $("host-count").textContent = profiles.length;
+);
 
-  if (isHost) renderHostViews();
-  else { renderGallery(); renderMatches(); }
-});
-
-onSnapshot(collection(db, "messages"), (snap) => {
-  messages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  if (!isHost) renderInbox();
-});
+onSnapshot(
+  collection(db, "messages"),
+  (snap) => {
+    messages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!isHost) renderInbox();
+  },
+  (err) => console.error("Firestore messages 구독 오류:", err)
+);
 
 /* ================= 참여자 모드 ================= */
 function initClientMode() {
-  // 탭 전환
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll(".tab-btn, .tab-panel").forEach((el) => el.classList.remove("active"));
@@ -66,7 +100,25 @@ function initClientMode() {
     };
   });
 
-  // 셀렉트 & 칩 생성
+  // 프리셋 캐릭터 렌더링
+  const presetBox = $("preset-grid");
+  PRESET_AVATARS.forEach((item) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-item";
+    btn.innerHTML = `<img src="${item.src}" alt="${item.label}" /><span>${item.label}</span>`;
+    btn.onclick = () => {
+      presetBox.querySelectorAll(".preset-item").forEach((el) => el.classList.remove("selected"));
+      btn.classList.add("selected");
+      uploadedAvatarData = item.src;
+      $("avatar-preview").src = item.src;
+      $("avatar-preview").style.display = "inline-block";
+      $("avatar-placeholder").style.display = "none";
+      toast(`🎨 '${item.label}' 프리셋이 선택되었습니다!`);
+    };
+    presetBox.appendChild(btn);
+  });
+
   const fillSelect = (id, list, keepFirst = false) => {
     const sel = $(id);
     if (!keepFirst) sel.innerHTML = "";
@@ -96,7 +148,6 @@ function initClientMode() {
   renderChips("weekend-chips", WEEKENDS, (v) => (selectedWeekend = v));
   renderChips("keyword-chips", KEYWORDS, (v) => (selectedKeyword = v));
 
-  // Step 3 프롬프트 빌더
   const updateNickPrompt = () => {
     const r = $("pb-region").value || "천안 초등";
     const h = $("pb-hobby").value || "캠핑, 커피";
@@ -107,7 +158,6 @@ function initClientMode() {
   ["pb-region", "pb-hobby", "pb-goal"].forEach((id) => $(id).addEventListener("input", updateNickPrompt));
   updateNickPrompt();
 
-  // 복사 버튼
   document.querySelectorAll(".copy-btn").forEach((btn) => {
     btn.onclick = () => {
       navigator.clipboard.writeText($(btn.dataset.target).textContent);
@@ -115,7 +165,6 @@ function initClientMode() {
     };
   });
 
-  // 웹캠 촬영
   $("btn-start-cam").onclick = async () => {
     try {
       camStream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -143,10 +192,10 @@ function initClientMode() {
     a.click();
   };
 
-  // 이미지 자동 압축 업로드 (400x400)
   $("avatar-input").onchange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    document.querySelectorAll(".preset-item").forEach((el) => el.classList.remove("selected"));
     const img = new Image();
     img.onload = () => {
       const c = document.createElement("canvas");
@@ -161,29 +210,50 @@ function initClientMode() {
     img.src = URL.createObjectURL(file);
   };
 
-  // 프로필 등록
+  // 등록 완료 모달 확인 버튼
+  $("btn-complete-ok").onclick = () => {
+    $("complete-modal").style.display = "none";
+    document.querySelector('[data-tab="match"]').click();
+  };
+
+  // 프로필 등록 (중복 클릭 방지 + 서버 저장 완료 후 모달 표시)
   $("profile-form").onsubmit = async (e) => {
     e.preventDefault();
-    if (!selectedWeekend || !selectedKeyword) return toast("주말 충전 방식과 올해 교실 키워드를 선택해 주세요!");
-    const id = myId || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const defaultAvatar = `https://api.dicebear.com/9.x/bottts-neutral/svg?seed=${encodeURIComponent($("f-name").value)}`;
-    await setDoc(doc(db, "profiles", id), {
-      name: $("f-name").value.trim(),
-      nickname: $("f-nickname").value.trim(),
-      region: $("f-region").value,
-      level: $("f-level").value,
-      tool: $("f-tool").value,
-      weekend: selectedWeekend,
-      keyword: selectedKeyword,
-      intro: $("f-intro").value.trim(),
-      avatar: uploadedAvatarData || defaultAvatar,
-      gold: 0, laugh: 0, heart: 0,
-      createdAt: serverTimestamp()
-    }, { merge: true });
-    myId = id;
-    localStorage.setItem("geg_my_id", id);
-    toast("🎉 부캐가 등록되었습니다! 매칭 탭을 확인해 보세요.");
-    document.querySelector('[data-tab="match"]').click();
+    if (!selectedWeekend || !selectedKeyword) {
+      return toast("주말 충전 방식과 올해 교실 키워드를 선택해 주세요!");
+    }
+    const submitBtn = $("btn-submit-profile");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "⏳ 등록 중입니다...";
+
+    try {
+      const id = myId || `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const fallbackAvatar = PRESET_AVATARS[0].src;
+      await setDoc(doc(db, "profiles", id), {
+        name: $("f-name").value.trim(),
+        nickname: $("f-nickname").value.trim(),
+        region: $("f-region").value,
+        level: $("f-level").value,
+        tool: $("f-tool").value,
+        weekend: selectedWeekend,
+        keyword: selectedKeyword,
+        intro: $("f-intro").value.trim(),
+        avatar: uploadedAvatarData || fallbackAvatar,
+        gold: 0, laugh: 0, heart: 0,
+        createdAt: serverTimestamp()
+      }, { merge: true });
+
+      myId = id;
+      localStorage.setItem("geg_my_id", id);
+      submitBtn.textContent = "✅ 등록 완료! (다시 수정하기)";
+      $("complete-modal").style.display = "flex";
+    } catch (err) {
+      console.error("프로필 저장 오류:", err);
+      toast(`⚠️ 등록 실패: ${err.message}`);
+      submitBtn.textContent = "🚀 충남 GEG 도감에 등록하기";
+    } finally {
+      submitBtn.disabled = false;
+    }
   };
 
   $("filter-region").onchange = renderGallery;
@@ -215,7 +285,7 @@ function renderMatches() {
 
   const cardHtml = (p) => `
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
-      <img src="${p.avatar}" style="width:72px;height:72px;border-radius:12px;object-fit:cover;" />
+      <img src="${p.avatar}" style="width:72px;height:72px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
       <div>
         <strong>${p.nickname}</strong> (${p.name} · ${p.region} ${p.level})<br/>
         <span class="badge">일치율 ${p.score}%</span>
@@ -298,8 +368,23 @@ function initHostMode() {
     };
   });
 
+  // 🔄 수동 새로고침 (서버에서 직접 다시 불러오기)
+  $("btn-host-refresh").onclick = async () => {
+    try {
+      const snap = await getDocs(collection(db, "profiles"));
+      profiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      $("host-count").textContent = profiles.length;
+      setConnectionStatus(true, `🟢 실시간 연결됨 (${profiles.length}명)`);
+      renderHostViews();
+      toast(`🔄 최신 데이터 ${profiles.length}명을 불러왔습니다.`);
+    } catch (err) {
+      toast(`⚠️ 불러오기 실패: ${err.message}`);
+    }
+  };
+
   // 🎲 비중복 랜덤 룰렛
   $("btn-spin-roulette").onclick = () => {
+    if (profiles.length === 0) return toast("등록된 선생님이 없습니다.");
     const pool = profiles.filter((p) => !pickedRouletteIds.has(p.id));
     if (pool.length === 0) {
       pickedRouletteIds.clear();
@@ -307,7 +392,7 @@ function initHostMode() {
     }
     const pick = pool[Math.floor(Math.random() * pool.length)];
     pickedRouletteIds.add(pick.id);
-    $("roulette-display").innerHTML = `🎉 ${pick.nickname}<br/><span style="font-size:18px;color:#94a3b8;">${pick.name} (${pick.region} ${pick.level}) — "${pick.intro}"</span>`;
+    $("roulette-display").innerHTML = `🎉 ${pick.nickname}<br/><span style="font-size:18px;color:#475569;font-weight:600;">${pick.name} (${pick.region} ${pick.level}) — "${pick.intro}"</span>`;
   };
 
   // 📥 CSV 백업
@@ -330,7 +415,7 @@ function initHostMode() {
   $("btn-cancel-reset").onclick = () => ($("reset-modal").style.display = "none");
   $("btn-confirm-reset").onclick = async () => {
     if ($("reset-pin-input").value !== HOST_PIN) {
-      $("reset-error").textContent = "PIN 번호(0703)가 올바르지 않습니다.";
+      $("reset-error").textContent = "PIN 번호가 올바르지 않습니다.";
       return;
     }
     $("btn-confirm-reset").disabled = true;
@@ -357,14 +442,20 @@ function initHostMode() {
 }
 
 function renderHostViews() {
+  $("host-wall-empty").style.display = profiles.length === 0 ? "block" : "none";
   $("host-wall-grid").innerHTML = profiles.map((p) => `
     <div class="host-wall-card">
       <img src="${p.avatar}" alt="${p.nickname}" />
-      <div class="info"><strong>${p.nickname}</strong><br/>${p.name} (${p.region})</div>
+      <div class="info">
+        <strong>${p.nickname}</strong>
+        <div class="sub">${p.name} · ${p.region} ${p.level}</div>
+      </div>
     </div>`).join("");
 
   const topGold = [...profiles].sort((a, b) => (b.gold || 0) - (a.gold || 0)).slice(0, 3);
-  $("award-goldhands").innerHTML = topGold.map((p, i) => `<p style="margin:10px 0;">${i + 1}위. <strong>${p.nickname}</strong> (${p.name}) — 🔥 ${p.gold || 0}</p>`).join("") || "데이터 대기 중";
+  $("award-goldhands").innerHTML = topGold.length
+    ? topGold.map((p, i) => `<p style="margin:10px 0;font-size:16px;">${i + 1}위. <strong>${p.nickname}</strong> (${p.name}) — 🔥 ${p.gold || 0}</p>`).join("")
+    : `<p class="desc">등록된 데이터가 없습니다.</p>`;
 
   let best = { score: -1, a: null, b: null };
   for (let i = 0; i < profiles.length; i++) {
@@ -374,6 +465,6 @@ function renderHostViews() {
     }
   }
   $("award-couple").innerHTML = best.a
-    ? `<p style="font-size:20px;margin-top:12px;"><strong>${best.a.nickname}(${best.a.name})</strong> ❤️ <strong>${best.b.nickname}(${best.b.name})</strong></p><p style="color:#38bdf8;margin-top:6px;">일치율 ${best.score}%</p>`
-    : "2명 이상 등록 시 자동 계산됩니다.";
+    ? `<p style="font-size:20px;margin-top:12px;"><strong>${best.a.nickname}(${best.a.name})</strong> ❤️ <strong>${best.b.nickname}(${best.b.name})</strong></p><p style="color:#2563eb;font-weight:700;margin-top:6px;">일치율 ${best.score}%</p>`
+    : `<p class="desc">2명 이상 등록 시 자동 계산됩니다.</p>`;
 }
