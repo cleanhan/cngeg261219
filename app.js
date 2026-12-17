@@ -26,8 +26,10 @@ let selectedKeyword = "";
 let camStream = null;
 let pickedRouletteIds = new Set();
 let knownProfileIds = new Set();
+let knownMessageIds = new Set();
 let isFirstLoad = true;
 let newlyAddedIds = new Set();
+let activeClientTab = "studio";
 
 const $ = (id) => document.getElementById(id);
 const toast = (msg) => {
@@ -115,11 +117,27 @@ function showError(msg) {
   }
 }
 
-// 데이터 불러오기 (참가자 + 관리자 공용)
-async function syncData() {
+// 데이터 동기화 (필요한 컬렉션만 효율적으로 갱신)
+async function syncData(includeMessages = true) {
   try {
-    const [pList, mList] = await Promise.all([fsList("profiles"), fsList("messages")]);
+    const pList = await fsList("profiles");
     pList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+    let mList = messages;
+    if (includeMessages && !isHost) {
+      mList = await fsList("messages");
+      mList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      // 나에게 새로 도착한 하이파이브 알림
+      if (!isFirstLoad && myId) {
+        mList.forEach((m) => {
+          if (m.toId === myId && !knownMessageIds.has(m.id)) {
+            toast(`💌 ${m.fromName}님이 하이파이브를 보냈어요!`);
+          }
+        });
+      }
+      knownMessageIds = new Set(mList.map((m) => m.id));
+    }
 
     if (!isFirstLoad) {
       pList.forEach((p) => {
@@ -154,20 +172,32 @@ async function syncData() {
   }
 }
 
-// 최초 1회 즉시 동기화 + 관리자 화면은 4초마다 자동 업데이트
-syncData();
+// 최초 1회 즉시 동기화
+syncData(true);
+
+// 실시간 자동 갱신 주기 설정
 if (isHost) {
-  setInterval(syncData, 4000);
+  setInterval(() => {
+    if (document.visibilityState === "visible") syncData(false);
+  }, 5000); // 관리자는 5초마다 자동 갱신
+} else {
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (activeClientTab === "match") syncData(true);      // 매칭/하이파이브 탭: 프로필+메시지 8초마다 갱신
+    else if (activeClientTab === "gallery") syncData(false); // 우리들의 프로필 탭: 이모티콘/프로필 8초마다 갱신
+  }, 8000);
 }
 
 /* ================= 참여자 모드 ================= */
 function initClientMode() {
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.onclick = () => {
+      activeClientTab = btn.dataset.tab;
       document.querySelectorAll(".tab-btn, .tab-panel").forEach((el) => el.classList.remove("active"));
       btn.classList.add("active");
-      $(`tab-${btn.dataset.tab}`).classList.add("active");
-      if (btn.dataset.tab === "match" || btn.dataset.tab === "gallery") syncData();
+      $(`tab-${activeClientTab}`).classList.add("active");
+      if (activeClientTab === "match") syncData(true);
+      else if (activeClientTab === "gallery") syncData(false);
     };
   });
 
@@ -315,12 +345,12 @@ function initClientMode() {
 
       myId = id;
       localStorage.setItem("geg_my_id", id);
-      await syncData();
+      await syncData(true);
       submitBtn.textContent = "✅ 등록 완료! (다시 수정하기)";
       $("complete-modal").style.display = "flex";
     } catch (err) {
       alert(`등록에 실패했습니다.\n원인: ${err.message}`);
-      submitBtn.textContent = "🚀 충남 GEG 도감에 등록하기";
+      submitBtn.textContent = "🚀 충남 GEG 커넥트에 등록하기";
     } finally {
       submitBtn.disabled = false;
     }
@@ -378,7 +408,7 @@ function renderMatches() {
         fromName: `${me.nickname}(${me.name})`, toId: btn.dataset.to, text, createdAt: Date.now()
       });
       toast("💌 디지털 하이파이브를 보냈습니다!");
-      syncData();
+      await syncData(true);
     };
   });
 }
@@ -417,7 +447,7 @@ function renderGallery() {
       if (!target) return;
       const type = btn.dataset.type;
       target[type] = (target[type] || 0) + 1;
-      renderGallery();
+      renderGallery(); // 클릭 즉시 숫자 반영
       const { id, ...rest } = target;
       await fsSet("profiles", id, rest);
     };
@@ -447,7 +477,7 @@ function initHostMode() {
   });
 
   $("btn-host-refresh").onclick = async () => {
-    await syncData();
+    await syncData(false);
     toast(`🔄 최신 데이터 ${profiles.length}명을 불러왔습니다.`);
   };
 
@@ -495,7 +525,7 @@ function initHostMode() {
       pickedRouletteIds.clear();
       knownProfileIds.clear();
       $("reset-modal").style.display = "none";
-      await syncData();
+      await syncData(false);
       toast("✅ 모든 데이터가 깔끔하게 초기화되었습니다!");
     } catch (err) {
       $("reset-error").textContent = `초기화 실패: ${err.message}`;
