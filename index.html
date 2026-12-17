@@ -81,10 +81,13 @@
       </div>
     </section>
 
-    <!-- 탭 2: 프로필 등록 -->
+    <!-- 탭 2: 프로필 등록 / 수정 -->
     <section id="tab-register" class="tab-panel">
       <form id="profile-form" class="card">
-        <h2>✨ 나의 충남 GEG 프로필 등록</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h2 style="margin-bottom:0;">✨ 나의 충남 GEG 프로필 등록</h2>
+          <span id="edit-mode-badge" class="edit-badge" style="display:none;">✏️ 등록 완료 — 수정 모드</span>
+        </div>
         <div class="upload-area">
           <img id="avatar-preview" src="" alt="미리보기" style="display:none;" />
           <div id="avatar-placeholder">🎨 완성된 AI 캐릭터 이미지를 올려주세요 (클릭 또는 드래그)</div>
@@ -200,10 +203,12 @@
         <div class="awards-grid">
           <div class="card award-stage-card">
             <h2>💘 최고의 소울메이트 콤비</h2>
+            <p class="desc" style="margin-bottom:0;">프로필을 클릭하면 상세 정보를 크게 볼 수 있습니다.</p>
             <div id="award-couple"></div>
           </div>
           <div class="card award-stage-card">
             <h2>🔥 오늘의 AI 캐릭터 금손 TOP 3</h2>
+            <p class="desc" style="margin-bottom:0;">가중치 합산 기준: <strong>🔥×3점 + 😂×2점 + ❤️×1점</strong></p>
             <div id="award-goldhands"></div>
           </div>
         </div>
@@ -228,12 +233,20 @@
     </div>
   </div>
 
+  <!-- 프로필 상세 보기 모달 (어느 화면에서든 클릭 시 표시) -->
+  <div id="profile-detail-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-box detail-modal pop-modal">
+      <button id="btn-close-detail" class="modal-close-x" aria-label="닫기">✕</button>
+      <div id="profile-detail-body"></div>
+    </div>
+  </div>
+
   <!-- 등록 완료 확인 모달 -->
   <div id="complete-modal" class="modal-overlay" style="display:none;">
     <div class="modal-box pop-modal">
       <div style="font-size:52px;animation:bounceIn 0.6s;">🎉</div>
-      <h3>프로필 등록이 완료되었습니다!</h3>
-      <p class="desc" style="margin-bottom:4px;">충남 GEG 커넥트에 내 프로필이 등록되었어요.<br/>이제 나와 가장 잘 맞는 소울메이트를 확인해 보세요!</p>
+      <h3 id="complete-modal-title">프로필 등록이 완료되었습니다!</h3>
+      <p class="desc" style="margin-bottom:4px;">충남 GEG 커넥트에 내 프로필이 저장되었어요.<br/>이제 나와 가장 잘 맞는 소울메이트를 확인해 보세요!</p>
       <button id="btn-complete-ok" class="btn primary full">확인 (소울메이트 보러가기)</button>
     </div>
   </div>
