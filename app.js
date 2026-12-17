@@ -7,6 +7,9 @@ const MAX_REACT_PER_EMOJI = 5;
 // 이모티콘 가중치 (🔥 금손 3점, 😂 웃김 2점, ❤️ 공감 1점)
 const calcEmojiScore = (p) => (p.gold || 0) * 3 + (p.laugh || 0) * 2 + (p.heart || 0) * 1;
 
+// 학교명 + 지역/학교급 표시 헬퍼
+const formatAffiliation = (p) => (p.school ? `${p.region} · ${p.school}` : `${p.region} ${p.level}`);
+
 // 프리셋 캐릭터 6종
 const makePresetSvg = (bg, emoji, label) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="32" fill="${bg}"/><text x="100" y="118" font-size="84" text-anchor="middle">${emoji}</text></svg>`;
@@ -98,7 +101,7 @@ function spawnFloatingEmoji(btn, emoji) {
   setTimeout(() => el.remove(), 850);
 }
 
-// 🔍 프로필 전체 상세 보기 모달 (어느 화면에서든 클릭 시)
+// 🔍 프로필 전체 상세 보기 모달
 function openProfileDetail(profileId) {
   const p = profiles.find((x) => x.id === profileId);
   if (!p) return;
@@ -109,14 +112,15 @@ function openProfileDetail(profileId) {
       <div>
         <span class="badge" style="margin-bottom:6px;">${p.region} · ${p.level}</span>
         <div class="detail-nick">${p.nickname}</div>
-        <div class="detail-sub">${p.name} 선생님</div>
+        <div class="detail-sub">${p.name} 선생님${p.school ? ` · ${p.school}` : ""}</div>
       </div>
     </div>
     <div class="detail-quote">"${p.intro}"</div>
     <div class="detail-grid">
+      <div class="detail-item"><span>🏫 소속 학교</span><strong>${p.school || "-"} (${p.level})</strong></div>
       <div class="detail-item"><span>🛠️ 최애 구글 도구</span><strong>${p.tool}</strong></div>
       <div class="detail-item"><span>🔋 주말 충전 방식</span><strong>${p.weekend}</strong></div>
-      <div class="detail-item" style="grid-column:1 / -1;"><span>🎯 올해 교실 키워드</span><strong>${p.keyword}</strong></div>
+      <div class="detail-item"><span>🎯 올해 교실 키워드</span><strong>${p.keyword}</strong></div>
     </div>
     <div class="detail-reacts">
       <span>🔥 ${p.gold || 0}</span>
@@ -201,7 +205,7 @@ function showError(msg) {
   } else toast(msg);
 }
 
-// 내 기존 프로필을 폼에 자동 채우기 (1인 1등록 후 수정 모드)
+// 내 기존 프로필을 폼에 자동 채우기 (수정 모드)
 function populateMyFormIfExists() {
   if (isHost || formPopulated || !myId) return;
   const me = profiles.find((p) => p.id === myId);
@@ -211,6 +215,7 @@ function populateMyFormIfExists() {
   $("f-name").value = me.name || "";
   $("f-nickname").value = me.nickname || "";
   $("f-region").value = me.region || REGIONS[0];
+  $("f-school").value = me.school || "";
   $("f-level").value = me.level || LEVELS[0];
   $("f-tool").value = me.tool || TOOLS[0];
   $("f-intro").value = me.intro || "";
@@ -265,7 +270,7 @@ async function syncData(includeMessages = true) {
           newlyAddedIds.add(p.id);
           hasNewArrival = true;
           if (isHost) {
-            toast(`🎉 ${p.nickname} (${p.name} · ${p.region}) 선생님이 방금 입장하셨습니다!`);
+            toast(`🎉 ${p.nickname} (${p.name} · ${formatAffiliation(p)}) 선생님이 방금 입장하셨습니다!`);
           }
           setTimeout(() => {
             newlyAddedIds.delete(p.id);
@@ -281,7 +286,6 @@ async function syncData(includeMessages = true) {
     profiles = pList;
     messages = mList;
 
-    // 관리자가 전체 초기화를 했을 때 내 localStorage ID도 정리
     if (myId && !profiles.some((p) => p.id === myId)) {
       myId = "";
       formPopulated = false;
@@ -456,9 +460,9 @@ function initClientMode() {
     try {
       const nameVal = $("f-name").value.trim();
       const regionVal = $("f-region").value;
+      const schoolVal = $("f-school").value.trim();
       const levelVal = $("f-level").value;
 
-      // 1) 이미 내 ID가 있거나, 2) 같은 이름+지역+학교급으로 등록된 기존 프로필이 있으면 해당 ID로 수정
       let existing = profiles.find((p) => p.id === myId);
       if (!existing) {
         existing = profiles.find(
@@ -472,6 +476,7 @@ function initClientMode() {
         name: nameVal,
         nickname: $("f-nickname").value.trim(),
         region: regionVal,
+        school: schoolVal,
         level: levelVal,
         tool: $("f-tool").value,
         weekend: selectedWeekend,
@@ -508,6 +513,7 @@ function initClientMode() {
   $("filter-level").onchange = renderGallery;
 }
 
+// 매칭 점수 계산 (학교급 포함 5개 항목)
 function getMatchInfo(a, b) {
   let score = 0;
   const commons = [];
@@ -521,7 +527,6 @@ function getMatchInfo(a, b) {
 
 function renderMatches() {
   const me = profiles.find((p) => p.id === myId);
-  // 본인(ID 일치 또는 이름+지역+학교급 일치) 완벽 제외
   const others = me
     ? profiles.filter(
         (p) => p.id !== me.id && !(p.name === me.name && p.region === me.region && p.level === me.level)
@@ -543,7 +548,7 @@ function renderMatches() {
       <img src="${p.avatar}" style="width:82px;height:82px;border-radius:16px;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.12);" />
       <div style="flex:1;">
         <strong style="font-size:17px;">${p.nickname}</strong>
-        <div style="font-size:13px;color:#64748b;font-weight:600;">${p.name} · ${p.region} ${p.level}</div>
+        <div style="font-size:13px;color:#64748b;font-weight:600;">${p.name} · ${formatAffiliation(p)}</div>
         <p style="font-size:13px;color:#334155;margin-top:4px;">"${p.intro}"</p>
       </div>
     </div>
@@ -610,7 +615,7 @@ function renderGallery() {
         <img src="${p.avatar}" alt="${p.nickname}" />
         <div class="profile-body">
           <strong>${p.nickname}</strong>
-          <span style="font-size:12px;color:#64748b;">${p.name} · ${p.region} ${p.level}</span>
+          <span style="font-size:12px;color:#64748b;">${p.name} · ${formatAffiliation(p)}</span>
           <p style="font-size:13px;">${p.intro}</p>
           <div class="tags">
             <span class="tag">#${p.tool}</span><span class="tag">#${p.weekend}</span><span class="tag">#${p.keyword}</span>
@@ -622,7 +627,7 @@ function renderGallery() {
 
   document.querySelectorAll("#gallery-grid .profile-card").forEach((card) => {
     card.onclick = (e) => {
-      if (e.target.closest(".react-btn")) return; // 이모티콘 클릭 시 모달 열지 않음
+      if (e.target.closest(".react-btn")) return;
       openProfileDetail(card.dataset.detailId);
     };
   });
@@ -709,7 +714,7 @@ function initHostMode() {
           <img src="${p.avatar}" alt="${p.nickname}" />
           <div class="slot-info">
             <h3>${cls === "winner" ? "🎉 " : ""}${p.nickname}</h3>
-            <div class="meta">${p.name} · ${p.region} ${p.level} · #${p.tool}</div>
+            <div class="meta">${p.name} · ${formatAffiliation(p)} · #${p.tool}</div>
             <div class="quote">"${p.intro}"</div>
           </div>
         </div>`;
@@ -739,9 +744,9 @@ function initHostMode() {
   };
 
   $("btn-export-csv").onclick = () => {
-    const header = "이름,부캐별명,지역,학교급,최애도구,주말충전,교실키워드,한줄인사,금손,웃김,공감,가중치총점\n";
+    const header = "이름,부캐별명,지역,학교명,학교급,최애도구,주말충전,교실키워드,한줄인사,금손,웃김,공감,가중치총점\n";
     const rows = profiles.map((p) => [
-      p.name, p.nickname, p.region, p.level, p.tool, p.weekend, p.keyword,
+      p.name, p.nickname, p.region, p.school || "", p.level, p.tool, p.weekend, p.keyword,
       `"${p.intro}"`, p.gold || 0, p.laugh || 0, p.heart || 0, calcEmojiScore(p)
     ].join(",")).join("\n");
     const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
@@ -791,7 +796,7 @@ function renderHostViews(replayCascade = false) {
       <img src="${p.avatar}" alt="${p.nickname}" />
       <div class="info">
         <strong>${p.nickname}</strong>
-        <div class="sub">${p.name} · ${p.region} ${p.level}</div>
+        <div class="sub">${p.name} · ${formatAffiliation(p)}</div>
       </div>
     </div>`).join("");
 
@@ -830,13 +835,12 @@ function renderHostViews(replayCascade = false) {
   }
   $("award-couple").innerHTML = best.a
     ? `<div class="couple-stage">
-        <div class="couple-person" data-detail-id="${best.a.id}"><img src="${best.a.avatar}" /><div><strong>${best.a.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.a.name} (${best.a.region})</div></div>
+        <div class="couple-person" data-detail-id="${best.a.id}"><img src="${best.a.avatar}" /><div><strong>${best.a.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.a.name} (${formatAffiliation(best.a)})</div></div>
         <div style="text-align:center;"><div class="couple-heart">💘</div><div class="badge">${best.score}% 일치</div></div>
-        <div class="couple-person" data-detail-id="${best.b.id}"><img src="${best.b.avatar}" /><div><strong>${best.b.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.b.name} (${best.b.region})</div></div>
+        <div class="couple-person" data-detail-id="${best.b.id}"><img src="${best.b.avatar}" /><div><strong>${best.b.nickname}</strong></div><div style="font-size:12px;color:#64748b;">${best.b.name} (${formatAffiliation(best.b)})</div></div>
       </div>`
     : `<p class="desc">2명 이상 등록 시 자동 계산됩니다.</p>`;
 
-  // 관리자 화면 내 모든 프로필 클릭 시 상세 모달 연결
   document.querySelectorAll("#host-dashboard [data-detail-id]").forEach((el) => {
     el.onclick = () => openProfileDetail(el.dataset.detailId);
   });
