@@ -223,3 +223,10 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
 .podium-2 .podium-bar { height: 112px; }
 .podium-3 .podium-bar { height: 96px; }
 .podium-emojis { font-size: 11px; background: rgba(0,0,0,0.18); border-radius: 8px; padding: 3px 6px; margin-top: 4px; white-space: nowrap; }
+
+/* 시·군별 전체 참여 현황 뱃지 */
+.region-stats-box { grid-column: 1 / -1; margin-top: 4px; padding-top: 16px; border-top: 1px dashed var(--border); }
+.region-badge-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.region-badge { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 99px; background: #f1f5f9; border: 1.5px solid #cbd5e1; font-size: 13px; font-weight: 700; color: #334155; }
+.region-badge strong { color: #2563eb; font-weight: 900; }
+.region-badge.top-region { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
