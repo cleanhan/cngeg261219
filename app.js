@@ -533,39 +533,57 @@ function renderMatches() {
       )
     : [];
 
-  if (!me || others.length === 0) {
+  // 1) 본인이 아직 미등록인 경우
+  if (!me) {
+    $("match-empty").innerHTML = `<p>먼저 <strong>[2. 프로필 등록]</strong> 탭에서 내 프로필을 등록하면 소울메이트가 자동 매칭됩니다!</p>`;
     $("match-empty").style.display = "block";
     $("match-content").style.display = "none";
     return;
   }
+
+  // 2) 본인은 등록 완료, 다른 선생님이 아직 없는 경우
+  if (others.length === 0) {
+    $("match-empty").innerHTML = `
+      <p style="font-size:16px;font-weight:800;margin-bottom:6px;">🎉 내 프로필 등록이 완료되었습니다!</p>
+      <p class="desc" style="margin-bottom:12px;">다른 선생님들이 프로필을 등록하면 소울메이트가 자동으로 매칭됩니다. 잠시만 기다려 주세요!</p>
+      <button id="btn-match-refresh" class="btn small primary">🔄 지금 새로고침</button>`;
+    $("match-empty").style.display = "block";
+    $("match-content").style.display = "none";
+    $("btn-match-refresh").onclick = () => syncData(true);
+    return;
+  }
+
   $("match-empty").style.display = "none";
   $("match-content").style.display = "block";
   const scored = others.map((o) => ({ ...o, ...getMatchInfo(me, o) })).sort((a, b) => b.score - a.score);
   const soul = scored[0], parallel = scored[scored.length - 1];
 
-  const cardHtml = (p, isSoul) => `
-    <div class="clickable-profile" data-detail-id="${p.id}" style="display:flex;gap:14px;align-items:center;margin-bottom:8px;">
-      <img src="${p.avatar}" style="width:82px;height:82px;border-radius:16px;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.12);" />
-      <div style="flex:1;">
-        <strong style="font-size:17px;">${p.nickname}</strong>
-        <div style="font-size:13px;color:#64748b;font-weight:600;">${p.name} · ${formatAffiliation(p)}</div>
-        <p style="font-size:13px;color:#334155;margin-top:4px;">"${p.intro}"</p>
+  const cardHtml = (p, isSoul) => {
+    const scoreLabel = !isSoul && p.score === 0 ? "0% (완전 정반대 반전 매력!)" : `${p.score}%`;
+    return `
+      <div class="clickable-profile" data-detail-id="${p.id}" style="display:flex;gap:14px;align-items:center;margin-bottom:8px;">
+        <img src="${p.avatar}" style="width:82px;height:82px;border-radius:16px;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.12);" />
+        <div style="flex:1;">
+          <strong style="font-size:17px;">${p.nickname}</strong>
+          <div style="font-size:13px;color:#64748b;font-weight:600;">${p.name} · ${formatAffiliation(p)}</div>
+          <p style="font-size:13px;color:#334155;margin-top:4px;">"${p.intro}"</p>
+        </div>
       </div>
-    </div>
-    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:${isSoul ? '#be185d' : '#6d28d9'};">
-      <span>${isSoul ? '소울메이트 일치율' : '반전 매력 지수'}</span>
-      <span>${p.score}%</span>
-    </div>
-    <div class="match-meter-wrap"><div class="match-meter-bar" style="width:${Math.max(12, p.score)}%"></div></div>
-    <div class="match-common-tags">
-      ${p.commons.length ? p.commons.map((c) => `<span class="common-tag">공통점 ${c}</span>`).join("") : `<span class="common-tag">✨ 서로 다른 매력으로 시너지!</span>`}
-    </div>
-    <div class="quick-hi5-row">
-      <button class="quick-hi5-chip" data-to="${p.id}" data-msg="👋 반가워요! 쉬는 시간에 인사 나눠요!">👋 반가워요!</button>
-      <button class="quick-hi5-chip" data-to="${p.id}" data-msg="☕ 쉬는 시간에 커피 한 잔 같이해요!">☕ 커피 한 잔!</button>
-      <button class="quick-hi5-chip" data-to="${p.id}" data-msg="🔥 AI 캐릭터 정말 금손이시네요!">🔥 캐릭터 금손!</button>
-      <button class="quick-hi5-chip custom-hi5" data-to="${p.id}" data-name="${p.name}">✍️ 직접 쓰기</button>
-    </div>`;
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:${isSoul ? '#be185d' : '#6d28d9'};">
+        <span>${isSoul ? '소울메이트 일치율' : '평행우주 일치율'}</span>
+        <span>${scoreLabel}</span>
+      </div>
+      <div class="match-meter-wrap"><div class="match-meter-bar" style="width:${p.score}%"></div></div>
+      <div class="match-common-tags">
+        ${p.commons.length ? p.commons.map((c) => `<span class="common-tag">공통점 ${c}</span>`).join("") : `<span class="common-tag">✨ 서로 다른 매력으로 시너지!</span>`}
+      </div>
+      <div class="quick-hi5-row">
+        <button class="quick-hi5-chip" data-to="${p.id}" data-msg="👋 반가워요! 쉬는 시간에 인사 나눠요!">👋 반가워요!</button>
+        <button class="quick-hi5-chip" data-to="${p.id}" data-msg="☕ 쉬는 시간에 커피 한 잔 같이해요!">☕ 커피 한 잔!</button>
+        <button class="quick-hi5-chip" data-to="${p.id}" data-msg="🔥 AI 캐릭터 정말 금손이시네요!">🔥 캐릭터 금손!</button>
+        <button class="quick-hi5-chip custom-hi5" data-to="${p.id}" data-name="${p.name}">✍️ 직접 쓰기</button>
+      </div>`;
+  };
 
   $("soulmate-body").innerHTML = cardHtml(soul, true);
   $("parallel-body").innerHTML = cardHtml(parallel, false);
@@ -845,21 +863,44 @@ function renderHostViews(replayCascade = false) {
     el.onclick = () => openProfileDetail(el.dataset.detailId);
   });
 
-  // 실시간 통계 (도구 & 지역 TOP 5)
-  const countBy = (key) => {
+// 실시간 통계 (최애 도구 TOP 5 + 학교급별 전체 + 시·군별 전체 뱃지)
+  const totalUsers = profiles.length;
+  const countBy = (key, limit = null) => {
     const map = {};
     profiles.forEach((p) => { if (p[key]) map[p[key]] = (map[p[key]] || 0) + 1; });
-    return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
+    return limit ? sorted.slice(0, limit) : sorted;
   };
-  const renderBars = (title, items) => {
+
+  const renderBars = (title, items, showPercent = false) => {
     const max = Math.max(1, ...items.map((x) => x[1]));
     return `<div><h3 style="font-size:15px;margin-bottom:10px;">${title}</h3>${
-      items.length ? items.map(([k, v]) => `
-        <div class="stat-row">
-          <div class="stat-label"><span>${k}</span><span>${v}명</span></div>
-          <div class="stat-track"><div class="stat-fill" style="width:${(v / max) * 100}%"></div></div>
-        </div>`).join("") : `<p class="desc">데이터 대기 중</p>`
+      items.length ? items.map(([k, v]) => {
+        const pct = totalUsers ? Math.round((v / totalUsers) * 100) : 0;
+        const labelVal = showPercent ? `${v}명 (${pct}%)` : `${v}명`;
+        return `
+          <div class="stat-row">
+            <div class="stat-label"><span>${k}</span><span>${labelVal}</span></div>
+            <div class="stat-track"><div class="stat-fill" style="width:${(v / max) * 100}%"></div></div>
+          </div>`;
+      }).join("") : `<p class="desc">데이터 대기 중</p>`
     }</div>`;
   };
-  $("award-stats").innerHTML = renderBars("🛠️ 최애 구글 도구 TOP 5", countBy("tool")) + renderBars("📍 참여 지역 TOP 5", countBy("region"));
+
+  const regionItems = countBy("region");
+  const maxRegionCount = regionItems.length ? regionItems[0][1] : 0;
+  const regionBadgesHtml = `
+    <div class="region-stats-box">
+      <h3 style="font-size:15px;">📍 시·군별 전체 참여 현황 (${regionItems.length}개 지역)</h3>
+      <div class="region-badge-wrap">
+        ${regionItems.length
+          ? regionItems.map(([k, v]) => `<span class="region-badge ${v === maxRegionCount && v > 1 ? "top-region" : ""}">${k} <strong>${v}명</strong></span>`).join("")
+          : `<p class="desc">데이터 대기 중</p>`}
+      </div>
+    </div>`;
+
+  $("award-stats").innerHTML =
+    renderBars("🛠️ 최애 구글 도구 TOP 5", countBy("tool", 5)) +
+    renderBars("🏫 학교급별 전체 현황", countBy("level"), true) +
+    regionBadgesHtml;
 }
